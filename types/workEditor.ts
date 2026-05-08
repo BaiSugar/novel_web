@@ -9,12 +9,6 @@ export interface EditorQuickAction {
   icon: string;
 }
 
-export interface EditorChapterTag {
-  id: string;
-  label: string;
-  tone: "blue" | "green" | "red" | "neutral";
-}
-
 export interface EditorChapter {
   id: number;
   title: string;
@@ -22,7 +16,6 @@ export interface EditorChapter {
   createdAt: string;
   content: string[];
   isBookmarked?: boolean;
-  tags: EditorChapterTag[];
 }
 
 export interface EditorInfoItem {

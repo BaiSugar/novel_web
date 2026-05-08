@@ -33,3 +33,11 @@ export const API_ENDPOINTS = {
   caseLike: (id: number) => `/cases/${id}/like`,
   workflowCategories: "/workflows/categories",
 } as const;
+
+export const EDITOR_UI_TEXT = {
+  emptyEditorTitle: "这里空空如也",
+  emptyEditorDescription: "当前作品还没有章节，先从左侧新建章节开始。",
+  emptyEditorAction: "新建章节",
+  workNotFoundTitle: "没有找到对应作品",
+  workNotFoundDescription: "请返回作品区重新选择要进入的作品。",
+} as const;

@@ -1,0 +1,70 @@
+"use client";
+
+import { Bookmark } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import type { EditorChapter } from "@/types/workEditor";
+
+const CHAPTER_CARD_ACTIONS = [
+  { id: "summary", label: "概要", className: "bg-[#dce9ff] text-[#4f7fe8] hover:bg-[#cddfff]" },
+  { id: "edit",   label: "编辑", className: "bg-[#dcfce7] text-[#16a34a] hover:bg-[#c3f5d5]" },
+  { id: "delete", label: "删除", className: "bg-[#fee2e2] text-[#dc2626] hover:bg-[#fdd5d5]" },
+  { id: "more",   label: "...",  className: "bg-[#eef2f7] text-[#94a3b8] hover:bg-[#e2e8f0]" },
+] as const;
+
+interface EditorChapterCardProps {
+  chapter: EditorChapter;
+  active: boolean;
+  onSelect: () => void;
+}
+
+export function EditorChapterCard({ chapter, active, onSelect }: EditorChapterCardProps) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "relative w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-all duration-200 hover:bg-[#f8fbff] dark:hover:bg-white/[0.03]",
+        active && "border-[#d9e4ff] bg-[#fbfdff]",
+      )}
+    >
+      {active ? (
+        <span className="absolute inset-y-1 left-0 w-[4px] rounded-full bg-gradient-to-b from-[#3b82f6] to-[#9333ea]" />
+      ) : null}
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[15px] font-semibold text-[#1f2937] dark:text-foreground">{chapter.title}</p>
+          <p className="mt-1 text-xs text-[#7b8794] dark:text-muted-foreground">创建于{chapter.createdAt}</p>
+        </div>
+        <div className="flex items-center gap-2 text-[#94a3b8]">
+          <span className="text-xs">{chapter.words} 字</span>
+          <Bookmark
+            className={cn(
+              "size-4",
+              chapter.isBookmarked
+                ? "fill-[#f59e0b] text-[#f59e0b]"
+                : "text-[#cbd5e1]",
+            )}
+          />
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        {CHAPTER_CARD_ACTIONS.map((action) => (
+          <button
+            type="button"
+            key={action.id}
+            className={cn(
+              "inline-flex h-8 min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-all duration-200 active:scale-[0.97]",
+              action.id === "more" ? "w-9 px-0" : "flex-1",
+              action.className,
+            )}
+          >
+            {action.label}
+          </button>
+        ))}
+      </div>
+    </button>
+  );
+}

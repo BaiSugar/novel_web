@@ -1,9 +1,5 @@
 import type { WorkEditorDocument } from "@/types/workEditor";
 
-export const EMPTY_EDITOR_TITLE = "这里空空如也";
-export const EMPTY_EDITOR_DESCRIPTION = "当前作品还没有章节，先从左侧新建章节开始。";
-export const EMPTY_EDITOR_ACTION = "新建章节";
-
 export const WORK_EDITOR_DOCUMENTS: WorkEditorDocument[] = [
   {
     workId: 1,
@@ -38,13 +34,15 @@ export const WORK_EDITOR_DOCUMENTS: WorkEditorDocument[] = [
         words: 37,
         createdAt: "2025-08-04 22:41:25",
         isBookmarked: true,
-        tags: [
-          { id: "summary", label: "概要", tone: "blue" },
-          { id: "generated", label: "生成", tone: "green" },
-          { id: "deleted", label: "删除", tone: "red" },
-          { id: "more", label: "...", tone: "neutral" },
-        ],
         content: ["“师弟，别怪我。”", "“你的纯阳道体，是师姐踏入帝境最好的，也是唯一的祭品。”"],
+      },
+      {
+        id: 102,
+        title: "第二章",
+        words: 73,
+        createdAt: "2025-08-04 22:58:10",
+        isBookmarked: true,
+         content: ["“师弟，别怪我。”", "“你的纯阳道体，是师姐踏入帝境最好的，也是唯一的祭品。”"],
       },
     ],
     insights: [
@@ -100,10 +98,6 @@ export const WORK_EDITOR_DOCUMENTS: WorkEditorDocument[] = [
         title: "第 12 章",
         words: 1824,
         createdAt: "2026-05-06 21:13:07",
-        tags: [
-          { id: "summary", label: "概要", tone: "blue" },
-          { id: "generated", label: "生成", tone: "green" },
-        ],
         content: [
           "陈渡把工牌塞回口袋，抬头看见会议室门口那块电子屏还亮着，像在等他认领今天的命运。",
           "系统给出的推演结果只有两行字，却足够让他在心里复盘三遍接下来每一句该怎么说。",
