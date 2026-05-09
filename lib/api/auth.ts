@@ -1,10 +1,10 @@
 import { API_ENDPOINTS, AUTH_UI_TEXT, MOCK_AUTH_ACCOUNT } from "@/lib/config/constants";
+import { appConfig } from "@/lib/config/env";
 import type { AuthSession, AuthUser, LoginRequest, LogoutRequest, RegisterRequest } from "@/types/api";
 
 import { requestApi } from "./client";
-import { clearAuthTokens, getRefreshToken, storeAuthTokens } from "./authTokenStore";
+import { clearAuthTokens, clearCredentials, getRefreshToken, saveCredentials, storeAuthTokens } from "./authTokenStore";
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 const AUTH_KEY = "kose_mock_auth";
 
 export interface MockUser {
@@ -49,15 +49,15 @@ function validateMockLogin(request: LoginRequest) {
   }
 }
 
-function persistSession(session: AuthSession) {
-  storeAuthTokens(session.tokens);
+function persistSession(session: AuthSession, rememberMe?: boolean) {
+  storeAuthTokens(session.tokens, rememberMe);
   return session;
 }
 
 export function isLoggedIn(): boolean {
   if (typeof window === "undefined") return false;
 
-  if (USE_MOCK) {
+  if (appConfig.useMock) {
     return localStorage.getItem(AUTH_KEY) === "1";
   }
 
@@ -65,7 +65,7 @@ export function isLoggedIn(): boolean {
 }
 
 export async function register(request: RegisterRequest) {
-  if (USE_MOCK) {
+  if (appConfig.useMock) {
     localStorage.setItem(AUTH_KEY, "1");
     return persistSession(MOCK_SESSION);
   }
@@ -87,10 +87,20 @@ export async function login(accountOrRequest: string | LoginRequest, password?: 
       ? { account: accountOrRequest, password: password ?? "" }
       : accountOrRequest;
 
-  if (USE_MOCK) {
+  const rememberMe = request.rememberMe ?? false;
+  delete request.rememberMe;
+
+  if (appConfig.useMock) {
     validateMockLogin(request);
     localStorage.setItem(AUTH_KEY, "1");
-    return persistSession(MOCK_SESSION);
+
+    if (rememberMe) {
+      saveCredentials({ account: request.account, password: request.password });
+    } else {
+      clearCredentials();
+    }
+
+    return persistSession(MOCK_SESSION, rememberMe);
   }
 
   const response = await requestApi<AuthSession>(API_ENDPOINTS.auth.login, {
@@ -99,7 +109,13 @@ export async function login(accountOrRequest: string | LoginRequest, password?: 
     auth: false,
   });
 
-  return persistSession(response.data);
+  if (rememberMe) {
+    saveCredentials({ account: request.account, password: request.password });
+  } else {
+    clearCredentials();
+  }
+
+  return persistSession(response.data, rememberMe);
 }
 
 export async function refreshAuthSession(refreshToken = getRefreshToken()) {
@@ -108,7 +124,7 @@ export async function refreshAuthSession(refreshToken = getRefreshToken()) {
     return null;
   }
 
-  if (USE_MOCK) {
+  if (appConfig.useMock) {
     return persistSession(MOCK_SESSION);
   }
 
@@ -123,7 +139,7 @@ export async function refreshAuthSession(refreshToken = getRefreshToken()) {
 }
 
 export async function logout(refreshToken = getRefreshToken()): Promise<void> {
-  if (USE_MOCK) {
+  if (appConfig.useMock) {
     localStorage.removeItem(AUTH_KEY);
     clearAuthTokens();
     return;

@@ -76,10 +76,20 @@ export function MessageProvider() {
         return;
       }
 
-      setMessages((current) => [
-        ...current.filter((item) => item.id !== event.message.id),
-        { ...event.message, leaving: false },
-      ]);
+      setMessages((current) => {
+        const nextMessage: VisibleMessage = { ...event.message, leaving: false };
+        const retainedMessages = current.filter((item) => item.id !== event.message.id);
+
+        if (nextMessage.type === "loading") {
+          return [...retainedMessages, nextMessage];
+        }
+
+        const loadingMessages = retainedMessages.filter((item) => item.type === "loading");
+        const normalMessages = retainedMessages.filter((item) => item.type !== "loading");
+        const visibleNormalMessages = [...normalMessages, nextMessage].slice(-UI_MESSAGE_DEFAULTS.maxToastCount);
+
+        return [...loadingMessages, ...visibleNormalMessages];
+      });
 
       if (event.message.durationMs > 0) {
         window.setTimeout(() => removeMessage(event.message.id), event.message.durationMs);
@@ -91,8 +101,8 @@ export function MessageProvider() {
     () => messages.findLast((message) => message.type === "loading" && !message.leaving),
     [messages],
   );
-  const normalMessage = useMemo(
-    () => messages.findLast((message) => message.type !== "loading" && !message.leaving),
+  const normalMessages = useMemo(
+    () => messages.filter((message) => message.type !== "loading"),
     [messages],
   );
 
@@ -101,8 +111,11 @@ export function MessageProvider() {
       {loadingMessage?.mask ? (
         <div className="fixed inset-0 z-50 bg-muted-foreground/25 transition-opacity duration-200" />
       ) : null}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4">
-        {loadingMessage ? <MessageToast message={loadingMessage} /> : normalMessage ? <MessageToast message={normalMessage} /> : null}
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
+        {loadingMessage ? <MessageToast message={loadingMessage} /> : null}
+        {!loadingMessage
+          ? normalMessages.map((message) => <MessageToast key={message.id} message={message} />)
+          : null}
       </div>
     </>
   );

@@ -24,8 +24,15 @@ D:\nodejs\kose
 │   │   ├── homePage.tsx             # 首页组合组件
 │   │   ├── sidebar.tsx              # 左侧导航菜单
 │   │   ├── workbenchLayout.tsx      # 工作台布局容器
-│   │   ├── worksCard.tsx            # 作品卡片组件
-│   │   └── worksPanel.tsx           # 作品面板
+│   │   ├── worksPanel.tsx           # 作品面板组合容器
+│   │   └── works/
+│   │       ├── createWorkCard.tsx       # 创建 / 导入作品入口卡片
+│   │       ├── worksCard.tsx            # 作品卡片组件
+│   │       ├── worksPanelContent.tsx    # 作品面板内容区
+│   │       ├── worksPanelTabs.tsx       # 作品面板标签区
+│   │       ├── worksPanelToolbar.tsx    # 作品面板工具栏
+│   │       └── dialogs/
+│   │           └── createWorkDialog.tsx # 创建作品弹窗
 │   ├── workEditor/
 │   │   ├── aiGeneratePanel.tsx         # AI 写作生成配置面板
 │   │   ├── editorCanvas.tsx            # 中间内容编辑区（Tiptap + ProseMirror）
@@ -97,7 +104,7 @@ D:\nodejs\kose
 │   └── siteData.ts                  # 首页展示内容与静态业务数据
 ├── public/                          # 静态资源
 ├── types/
-│   ├── api.ts                       # 通用后端接口契约类型
+│   ├── api.ts                       # 通用后端接口契约类型（含 Book、Chapter、PaginatedItemsResponse）
 │   ├── case.ts                      # 案例业务类型
 │   ├── novel.ts                     # 小说、章节、词条、AI 生成类型
 │   ├── shortcut.ts                  # 快捷指令、授权与收藏管理类型
@@ -129,7 +136,12 @@ app/page.tsx
     ├── components/home/sidebar.tsx
     ├── components/home/workbenchLayout.tsx
     ├── components/home/worksPanel.tsx
-    │   └── components/home/worksCard.tsx
+    │   ├── components/home/works/worksPanelTabs.tsx
+    │   ├── components/home/works/worksPanelToolbar.tsx
+    │   ├── components/home/works/worksPanelContent.tsx
+    │   │   ├── components/home/works/createWorkCard.tsx
+    │   │   └── components/home/works/worksCard.tsx
+    │   └── components/home/works/dialogs/createWorkDialog.tsx
     ├── components/ui/*
     ├── lib/siteData.ts
     ├── lib/mock/works.ts

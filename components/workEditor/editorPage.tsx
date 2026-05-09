@@ -1,13 +1,13 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { createWorks } from "@/lib/mock/works";
-import { AI_GENERATE_PANEL_CONFIG, getWorkEditorDocument } from "@/lib/mock/workEditor";
+import { fetchNovelBookInfo, fetchNovelChapters, createNovelChapter } from "@/lib/api/novel";
+import { AI_GENERATE_PANEL_CONFIG } from "@/lib/mock/workEditor";
 import { EDITOR_UI_TEXT } from "@/lib/config/constants";
-import type { WorkItem } from "@/types/api";
-import type { EditorChapter } from "@/types/workEditor";
+import type { Book, Chapter } from "@/types/api";
+import type { EditorChapter, EditorInfoItem, EditorInsightSection, EditorQuickAction, EditorToolbarAction, WorkEditorDocument } from "@/types/workEditor";
 import { EditorCanvas } from "@/components/workEditor/editorCanvas";
 import { EditorLeftPanel } from "@/components/workEditor/editorLeftPanel";
 import { EditorResizeHandle } from "@/components/workEditor/editorResizeHandle";
@@ -26,6 +26,91 @@ const LEFT_PANEL_MIN = 248;
 const LEFT_PANEL_MAX = 420;
 const RIGHT_PANEL_MIN = 260;
 const SPLIT_PANEL_MIN = 280;
+
+const EDITOR_TOOLBAR_ACTIONS: EditorToolbarAction[] = [
+  { id: "aiWrite", label: "AI写作" },
+  { id: "aiPolish", label: "AI扩写润色" },
+  { id: "aiProof", label: "AI续写正文" },
+  { id: "chapterCheck", label: "章校" },
+  { id: "aiOutline", label: "AI拆书" },
+  { id: "aiReview", label: "AI审稿" },
+  { id: "aiFix", label: "AI纠错" },
+  { id: "aiRemove", label: "AI去痕" },
+  { id: "moreTools", label: "更多AI工具" },
+  { id: "scriptEdit", label: "剧本改编" },
+];
+
+const EDITOR_CHAPTER_TOOLS: EditorQuickAction[] = [
+  { id: "newChapter", label: "新建章节", icon: "square-plus" },
+  { id: "importChapter", label: "导入", icon: "file-plus-2" },
+  { id: "sortChapter", label: "排序", icon: "arrow-up-down" },
+  { id: "more", label: "更多", icon: "ellipsis" },
+];
+
+function genreLabel(type: string): string {
+  return type === "SCRIPT" ? "剧本" : "小说";
+}
+
+function formatSaveTime(iso: string): string {
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+}
+
+function mapChapter(apiChapter: Chapter): EditorChapter {
+  return {
+    id: apiChapter.id,
+    title: apiChapter.title,
+    words: apiChapter.wordCount,
+    createdAt: apiChapter.createdAt,
+    content: apiChapter.content ? [apiChapter.content] : [],
+    isBookmarked: false,
+  };
+}
+
+function buildMeta(book: Book, chapterCount: number): EditorInfoItem[] {
+  const status = book.archived ? "已归档" : book.isTrash ? "已删除" : "连载中";
+  return [
+    { id: "status", label: "状态", value: status },
+    { id: "chapterCount", label: "章节", value: String(chapterCount) },
+    { id: "wordCount", label: "总字数", value: `${book.totalWords} 字` },
+    { id: "updatedAt", label: "最近保存", value: formatSaveTime(book.updatedAt) },
+  ];
+}
+
+function buildDefaultInsights(): EditorInsightSection[] {
+  return [
+    {
+      id: "empty",
+      title: "开始前建议",
+      description: "先建立第一章，再用 AI 工具补完节奏和悬念。",
+      items: [],
+    },
+  ];
+}
+
+function buildEditorDocument(book: Book, chapters: Chapter[]): WorkEditorDocument {
+  return {
+    workId: book.id,
+    title: book.name,
+    genre: genreLabel(book.type),
+    saveTime: formatSaveTime(book.updatedAt),
+    totalPages: 0,
+    activePage: 0,
+    chapterLabel: "",
+    chapterTools: EDITOR_CHAPTER_TOOLS,
+    toolbarActions: EDITOR_TOOLBAR_ACTIONS,
+    chapters: chapters.map(mapChapter),
+    insights: buildDefaultInsights(),
+    meta: buildMeta(book, chapters.length),
+  };
+}
 
 interface EditorPageProps {
   workId: number;
@@ -49,23 +134,16 @@ function getActiveChapter(
 }
 
 export function EditorPage({ workId }: EditorPageProps) {
-  const document = useMemo(() => getWorkEditorDocument(workId), [workId]);
-  const work = useMemo<WorkItem | null>(
-    () => createWorks().find((item) => item.id === workId) ?? null,
-    [workId],
-  );
+  const [document, setDocument] = useState<WorkEditorDocument | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const [chapters, setChapters] = useState<EditorChapter[]>(
-    document?.chapters ?? [],
-  );
+  const [chapters, setChapters] = useState<EditorChapter[]>([]);
   const [leftWidth, setLeftWidth] = useState(LEFT_PANEL_DEFAULT);
   const [rightWidth, setRightWidth] = useState(RIGHT_PANEL_DEFAULT);
   const [splitLeftRatio, setSplitLeftRatio] = useState(50);
   const [dragging, setDragging] = useState<DragSide>(null);
-  const [activeChapterId, setActiveChapterId] = useState<number | null>(
-    document?.chapters[0]?.id ?? null,
-  );
+  const [activeChapterId, setActiveChapterId] = useState<number | null>(null);
   const [rightPanelMode, setRightPanelMode] =
     useState<RightPanelTabId | null>(null);
   const [secondarySelection, setSecondarySelection] =
@@ -84,7 +162,61 @@ export function EditorPage({ workId }: EditorPageProps) {
     });
   }, []);
 
-  if (!work || !document) {
+  const handleCreateChapter = useCallback(async () => {
+    const title = `第${chapters.length + 1}章`;
+    try {
+      const resp = await createNovelChapter({ bookId: workId, title });
+      const newChapter = mapChapter(resp.data);
+      setChapters((prev) => [...prev, newChapter]);
+      setActiveChapterId(newChapter.id);
+    } catch {
+      // TODO: 接入 toast 提示
+    }
+  }, [workId, chapters.length]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setIsLoading(true);
+      try {
+        const [bookResp, chaptersResp] = await Promise.all([
+          fetchNovelBookInfo(workId),
+          fetchNovelChapters(workId),
+        ]);
+        if (cancelled) return;
+
+        const doc = buildEditorDocument(bookResp.data, chaptersResp.data);
+        setDocument(doc);
+        setChapters(doc.chapters);
+        setActiveChapterId(doc.chapters[0]?.id ?? null);
+      } catch {
+        if (!cancelled) {
+          setDocument(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workId]);
+
+  if (isLoading) {
+    return (
+      <div className="grid h-dvh place-items-center bg-background">
+        <p className="text-sm text-muted-foreground">加载中...</p>
+      </div>
+    );
+  }
+
+  if (!document) {
     return (
       <div className="grid h-dvh place-items-center bg-background">
         <div className="rounded-3xl border border-dashed border-[#d6dde8] bg-white/90 px-8 py-10 text-center shadow-sm dark:border-white/10 dark:bg-card/90">
@@ -197,6 +329,7 @@ export function EditorPage({ workId }: EditorPageProps) {
             onSelectChapter={(chapterId) => {
               setActiveChapterId(chapterId);
             }}
+            onCreateChapter={handleCreateChapter}
           />
         </div>
 

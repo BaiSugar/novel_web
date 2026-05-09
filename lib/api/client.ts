@@ -2,7 +2,7 @@ import { appConfig } from "@/lib/config/env";
 import { API_CONTENT_TYPE, API_ENDPOINTS, API_ERROR_MESSAGES } from "@/lib/config/constants";
 import type { ApiEnvelope, ApiErrorBody, AuthSession } from "@/types/api";
 
-import { clearAuthTokens, getAccessToken, getRefreshToken, storeAuthTokens } from "./authTokenStore";
+import { clearAuthTokens, getAccessToken, getRefreshToken, isTokenExpiring, storeAuthTokens } from "./authTokenStore";
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -72,11 +72,22 @@ async function sendRequest<T>(path: string, options: RequestOptions = {}) {
       throw new ApiClientError(errorBody?.message ?? response.statusText, response.status, errorBody);
     }
 
+    const envelope = payload as ApiEnvelope<T> | null;
+    if (envelope?.code === "UNAUTHORIZED") {
+      throw new ApiClientError(
+        envelope.message ?? "未登录",
+        401,
+        { code: envelope.code, message: envelope.message },
+      );
+    }
+
     return payload as ApiEnvelope<T>;
   } finally {
     globalThis.clearTimeout(timeout);
   }
 }
+
+let refreshPromise: Promise<AuthSession | null> | null = null;
 
 async function refreshTokens() {
   const refreshToken = getRefreshToken();
@@ -85,23 +96,45 @@ async function refreshTokens() {
     return null;
   }
 
-  try {
-    const response = await sendRequest<AuthSession>(API_ENDPOINTS.auth.refresh, {
-      method: "POST",
-      body: { refreshToken },
-      auth: false,
-      skipAuthRefresh: true,
-    });
-
-    storeAuthTokens(response.data.tokens);
-    return response.data;
-  } catch {
-    clearAuthTokens();
-    return null;
+  // 防止并发重复刷新
+  if (refreshPromise) {
+    return refreshPromise;
   }
+
+  refreshPromise = (async () => {
+    try {
+      const response = await sendRequest<AuthSession>(API_ENDPOINTS.auth.refresh, {
+        method: "POST",
+        body: { refreshToken },
+        auth: false,
+        skipAuthRefresh: true,
+      });
+
+      storeAuthTokens(response.data.tokens);
+      return response.data;
+    } catch {
+      clearAuthTokens();
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
 }
 
 export async function requestApi<T>(path: string, options: RequestOptions = {}) {
+  // 预刷新：发业务请求前先检查 token 是否即将过期，过期则先刷新再发请求
+  if (
+    options.auth !== false &&
+    options.skipAuthRefresh !== true &&
+    getAccessToken() &&
+    isTokenExpiring()
+  ) {
+    await refreshTokens();
+    // 刷新失败不阻断，由下方被动刷新兜底
+  }
+
   try {
     return await sendRequest<T>(path, options);
   } catch (error) {
@@ -115,9 +148,22 @@ export async function requestApi<T>(path: string, options: RequestOptions = {}) 
       throw error;
     }
 
+    // 如果原请求就没有 access token，说明用户未登录，无需尝试 refresh
+    if (!getAccessToken()) {
+      clearAuthTokens();
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+      throw error;
+    }
+
     const refreshedSession = await refreshTokens();
 
     if (!refreshedSession) {
+      clearAuthTokens();
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
       throw error;
     }
 

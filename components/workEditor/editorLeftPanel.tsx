@@ -26,6 +26,7 @@ interface EditorLeftPanelProps {
   chapters: EditorChapter[];
   activeChapterId: number | null;
   onSelectChapter: (chapterId: number) => void;
+  onCreateChapter?: () => void;
 }
 
 export function EditorLeftPanel({
@@ -35,6 +36,7 @@ export function EditorLeftPanel({
   chapters,
   activeChapterId,
   onSelectChapter,
+  onCreateChapter,
 }: EditorLeftPanelProps) {
   return (
     <aside className="flex h-full flex-col overflow-hidden rounded-[24px] border border-[#e7edf5] bg-white/96 shadow-[0_10px_24px_rgba(188,201,220,0.14)] dark:border-white/10 dark:bg-card/95 dark:shadow-none">
@@ -48,6 +50,7 @@ export function EditorLeftPanel({
           <Button
             variant="ghost"
             className="h-10 flex-1 justify-start gap-2 rounded-none border-r border-[#edf2f7] px-3 text-sm text-[#475569] hover:bg-[#f8fbff] dark:border-white/10 dark:hover:bg-white/[0.03]"
+            onClick={onCreateChapter}
           >
             {(() => {
               const Icon = ICON_MAP[chapterTools[0].icon as keyof typeof ICON_MAP] ?? Ellipsis;
@@ -108,7 +111,7 @@ export function EditorLeftPanel({
             </div>
             <p className="mt-5 text-base font-semibold text-[#cbd5e1]">{EDITOR_UI_TEXT.emptyEditorDescription}</p>
             <h3 className="mt-3 text-[15px] font-semibold text-[#9ca3af]">{EDITOR_UI_TEXT.emptyEditorTitle}</h3>
-            <Button variant="outline" className="mt-6 rounded-full px-6">
+            <Button variant="outline" className="mt-6 rounded-full px-6" onClick={onCreateChapter}>
               {EDITOR_UI_TEXT.emptyEditorAction}
             </Button>
           </div>

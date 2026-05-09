@@ -40,6 +40,7 @@ export interface RegisterRequest {
 export interface LoginRequest {
   account: string;
   password: string;
+  rememberMe?: boolean;
 }
 
 export interface RefreshTokenRequest {
@@ -107,4 +108,69 @@ export interface PaginatedResponse<T> {
   data: T[];
   total?: number;
   next_page_url?: string | null;
+}
+
+/** 作品类型：NOVEL（小说）、SCRIPT（剧本） */
+export type BookType = "NOVEL" | "SCRIPT";
+
+/** 作品项（新 RESTful API） */
+export interface Book {
+  id: number;
+  userId: number;
+  name: string;
+  description: string;
+  type: BookType;
+  totalWords: number;
+  order: number;
+  archived: boolean;
+  isTrash: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 作品列表分页响应 */
+export interface PaginatedItemsResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** 章节项（新 RESTful API） */
+export interface Chapter {
+  id: number;
+  bookId: number;
+  title: string;
+  content: string;
+  order: number;
+  wordCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 创建/更新作品请求 */
+export interface CreateBookRequest {
+  name: string;
+  description?: string;
+  type?: BookType;
+}
+
+export type UpdateBookRequest = Partial<CreateBookRequest>;
+
+/** 归档请求 */
+export interface ArchiveBookRequest {
+  archived: boolean;
+}
+
+/** 创建章节请求 */
+export interface CreateChapterRequest {
+  title: string;
+  content?: string;
+}
+
+export type UpdateChapterRequest = Partial<CreateChapterRequest>;
+
+/** 章节排序请求 */
+export interface ReorderChaptersRequest {
+  ids: number[];
 }

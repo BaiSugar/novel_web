@@ -1,5 +1,14 @@
 import { API_ENDPOINTS } from "@/lib/config/constants";
-import type { ApiPrimitiveId, PaginatedResponse, NovelGenerationRequest, NovelGenerationResult } from "@/types/api";
+import type {
+  ApiPrimitiveId,
+  Book,
+  CreateBookRequest,
+  PaginatedItemsResponse,
+  PaginatedResponse,
+  NovelGenerationRequest,
+  NovelGenerationResult,
+  Chapter,
+} from "@/types/api";
 import type { LikeCaseResponse, CaseDetail } from "@/types/case";
 import type {
   AskMessage,
@@ -8,9 +17,6 @@ import type {
   BatchChapterTitleRequest,
   ContinueChapterRequest,
   CreateNovelEntityResponse,
-  NovelBookDir,
-  NovelBookItem,
-  NovelChapterItem,
   NovelKnowledgeItem,
   NovelSimpleDir,
   PosterGenerationRequest,
@@ -74,22 +80,21 @@ export function fetchProductList() {
 }
 
 export function fetchNovelBooks(params: {
-  archived?: number;
-  is_trash?: number;
-  dir_id?: ApiPrimitiveId;
-  page: number;
-  per_page: number;
+  page?: number;
+  pageSize?: number;
+  archived?: boolean;
+  isTrash?: number;
   keyword?: string;
 }) {
-  return requestApi<PaginatedResponse<NovelBookItem>>(withQuery(novel.booksPaginate, params));
+  return requestApi<PaginatedItemsResponse<Book>>(withQuery(novel.books, params));
 }
 
-export function fetchNovelBookInfo(id: ApiPrimitiveId) {
-  return requestApi<NovelBookItem>(withQuery(novel.bookInfo, { id }));
+export function fetchNovelBookInfo(id: number) {
+  return requestApi<Book>(novel.bookDetail(id));
 }
 
-export function fetchNovelBookDirs(id: ApiPrimitiveId) {
-  return requestApi<NovelBookDir[]>(withQuery(novel.bookDirs, { id }));
+export function fetchNovelBookDirs(_id: number) {
+  return Promise.resolve([]);
 }
 
 export function createNovelBook(payload: UnknownRecord) {
@@ -99,46 +104,52 @@ export function createNovelBook(payload: UnknownRecord) {
   });
 }
 
-export function updateNovelBook(payload: UnknownRecord) {
-  return requestApi<unknown>(novel.updateBook, {
+export function createBook(payload: CreateBookRequest) {
+  return requestApi<Book>(novel.createBook, {
     method: "POST",
     body: payload,
   });
 }
 
-export function deleteNovelBook(id: ApiPrimitiveId) {
-  return requestApi<unknown>(novel.deleteBook, {
-    method: "POST",
-    body: { id },
-  });
-}
-
-export function fetchNovelChapters(bookId: ApiPrimitiveId) {
-  return requestApi<NovelChapterItem[]>(withQuery(novel.chapters, { book_id: bookId }));
-}
-
-export function fetchNovelChapter(chapterId: ApiPrimitiveId) {
-  return requestApi<NovelChapterItem>(withQuery(novel.chapter, { chapter_id: chapterId }));
-}
-
-export function createNovelChapter(payload: { book_id: ApiPrimitiveId; volume_id?: ApiPrimitiveId }) {
-  return requestApi<CreateNovelEntityResponse>(novel.createChapter, {
-    method: "POST",
+export function updateNovelBook(id: number, payload: UnknownRecord) {
+  return requestApi<unknown>(novel.updateBook(id), {
+    method: "PUT",
     body: payload,
   });
 }
 
-export function updateNovelChapterContent(payload: { chapter_id: ApiPrimitiveId; content: string }) {
-  return requestApi<unknown>(novel.updateChapterContent, {
-    method: "POST",
-    body: payload,
+export function deleteNovelBook(id: number) {
+  return requestApi<null>(novel.deleteBook(id), {
+    method: "DELETE",
   });
 }
 
-export function updateNovelChapterTitle(payload: { chapter_id: ApiPrimitiveId; title: string }) {
-  return requestApi<unknown>(novel.updateChapterTitle, {
+export function fetchNovelChapters(bookId: number) {
+  return requestApi<Chapter[]>(novel.chapters(bookId));
+}
+
+export function fetchNovelChapter(chapterId: number) {
+  return requestApi<Chapter>(novel.chapterDetail(chapterId));
+}
+
+export function createNovelChapter(payload: { bookId: number; title: string; content?: string }) {
+  return requestApi<Chapter>(novel.createChapter(payload.bookId), {
     method: "POST",
-    body: payload,
+    body: { title: payload.title, content: payload.content },
+  });
+}
+
+export function updateNovelChapterContent(payload: { chapterId: number; content: string }) {
+  return requestApi<Chapter>(novel.updateChapter(payload.chapterId), {
+    method: "PUT",
+    body: { content: payload.content },
+  });
+}
+
+export function updateNovelChapterTitle(payload: { chapterId: number; title: string }) {
+  return requestApi<Chapter>(novel.updateChapter(payload.chapterId), {
+    method: "PUT",
+    body: { title: payload.title },
   });
 }
 

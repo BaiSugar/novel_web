@@ -26,9 +26,16 @@ export function EditorChapterCard({
   hideActions = false,
 }: EditorChapterCardProps) {
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       className={cn(
         "relative w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-all duration-200 hover:bg-[#f8fbff] dark:hover:bg-white/[0.03]",
         active && "border-[#d9e4ff] bg-[#fbfdff]",
@@ -64,6 +71,7 @@ export function EditorChapterCard({
             <button
               type="button"
               key={action.id}
+              onClick={(event) => event.stopPropagation()}
               className={cn(
                 "inline-flex h-8 min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-all duration-200 active:scale-[0.97]",
                 action.id === "more" ? "w-9 px-0" : "flex-1",
@@ -75,6 +83,6 @@ export function EditorChapterCard({
           ))}
         </div>
       ) : null}
-    </button>
+    </div>
   );
 }

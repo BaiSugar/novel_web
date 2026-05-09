@@ -1,9 +1,18 @@
-const ACCESS_TOKEN_KEY = "kose_access_token";
-const REFRESH_TOKEN_KEY = "kose_refresh_token";
+import { AUTH_STORAGE_KEYS } from "@/lib/config/constants";
+import type { AuthTokens } from "@/types/api";
 
 export interface StoredAuthTokens {
   accessToken: string;
   refreshToken: string;
+  expiresAt: number;
+}
+
+/** token 剩余有效期低于此阈值（毫秒）时视为即将过期，默认 60 秒 */
+export const TOKEN_EXPIRY_THRESHOLD_MS = 60_000;
+
+export interface RememberedCredentials {
+  account: string;
+  password: string;
 }
 
 function canUseStorage() {
@@ -15,7 +24,10 @@ export function getAccessToken() {
     return null;
   }
 
-  return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+  return (
+    window.localStorage.getItem(AUTH_STORAGE_KEYS.accessToken) ??
+    window.sessionStorage.getItem(AUTH_STORAGE_KEYS.accessToken)
+  );
 }
 
 export function getRefreshToken() {
@@ -23,16 +35,24 @@ export function getRefreshToken() {
     return null;
   }
 
-  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+  return window.localStorage.getItem(AUTH_STORAGE_KEYS.refreshToken);
 }
 
-export function storeAuthTokens(tokens: StoredAuthTokens) {
+export function storeAuthTokens(tokens: AuthTokens, rememberMe?: boolean) {
   if (!canUseStorage()) {
     return;
   }
 
-  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  const expiresAt = Date.now() + tokens.expiresIn * 1000;
+
+  if (rememberMe) {
+    window.localStorage.setItem(AUTH_STORAGE_KEYS.accessToken, tokens.accessToken);
+  } else {
+    window.sessionStorage.setItem(AUTH_STORAGE_KEYS.accessToken, tokens.accessToken);
+  }
+
+  window.localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, tokens.refreshToken);
+  window.localStorage.setItem(AUTH_STORAGE_KEYS.expiresAt, String(expiresAt));
 }
 
 export function clearAuthTokens() {
@@ -40,6 +60,68 @@ export function clearAuthTokens() {
     return;
   }
 
-  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.sessionStorage.removeItem(AUTH_STORAGE_KEYS.accessToken);
+  window.localStorage.removeItem(AUTH_STORAGE_KEYS.accessToken);
+  window.localStorage.removeItem(AUTH_STORAGE_KEYS.refreshToken);
+  window.localStorage.removeItem(AUTH_STORAGE_KEYS.expiresAt);
+}
+
+export function getTokenExpiresAt(): number | null {
+  if (!canUseStorage()) {
+    return null;
+  }
+
+  const raw = window.localStorage.getItem(AUTH_STORAGE_KEYS.expiresAt);
+  if (!raw) return null;
+
+  const ts = Number(raw);
+  return Number.isFinite(ts) ? ts : null;
+}
+
+/** 判断 access token 是否已过期或即将过期（默认阈值 60 秒） */
+export function isTokenExpiring(thresholdMs = TOKEN_EXPIRY_THRESHOLD_MS): boolean {
+  const expiresAt = getTokenExpiresAt();
+  if (expiresAt === null) return false;
+  return Date.now() + thresholdMs >= expiresAt;
+}
+
+export function saveCredentials(credentials: RememberedCredentials) {
+  if (!canUseStorage()) {
+    return;
+  }
+
+  window.localStorage.setItem(
+    AUTH_STORAGE_KEYS.rememberedCredentials,
+    JSON.stringify(credentials),
+  );
+}
+
+export function loadCredentials(): RememberedCredentials | null {
+  if (!canUseStorage()) {
+    return null;
+  }
+
+  const raw = window.localStorage.getItem(AUTH_STORAGE_KEYS.rememberedCredentials);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.account === "string" && typeof parsed.password === "string") {
+      return parsed as RememberedCredentials;
+    }
+  } catch {
+    // corrupted storage entry
+  }
+
+  return null;
+}
+
+export function clearCredentials() {
+  if (!canUseStorage()) {
+    return;
+  }
+
+  window.localStorage.removeItem(AUTH_STORAGE_KEYS.rememberedCredentials);
 }

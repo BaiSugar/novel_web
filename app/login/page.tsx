@@ -3,13 +3,15 @@
 import { BookOpen, Eye, EyeOff, Sparkles, Wand, Workflow } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { login } from "@/lib/api/auth";
+import { loadCredentials } from "@/lib/api/authTokenStore";
 import { AUTH_UI_TEXT } from "@/lib/config/constants";
 import { appMessage } from "@/lib/utils";
 
@@ -24,11 +26,45 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const hasAutoFilled = useRef(false);
+
+  useEffect(() => {
+    if (hasAutoFilled.current) {
+      return;
+    }
+
+    const saved = loadCredentials();
+    if (saved) {
+      setEmail(saved.account);
+      setPassword(saved.password);
+      setRememberMe(true);
+    }
+    hasAutoFilled.current = true;
+  }, []);
 
   const handleLogin = async () => {
     if (isSubmitting) {
+      return;
+    }
+
+    const accountInput = email.trim();
+    const passwordInput = password.trim();
+    const validationMessage = !accountInput
+      ? !passwordInput
+        ? AUTH_UI_TEXT.loginRequiredAccountAndPassword
+        : AUTH_UI_TEXT.loginRequiredAccount
+      : !passwordInput
+        ? AUTH_UI_TEXT.loginRequiredPassword
+        : passwordInput.length < 8
+          ? AUTH_UI_TEXT.loginPasswordTooShort
+          : "";
+
+    if (validationMessage) {
+      setErrorMessage(validationMessage);
+      appMessage.error(validationMessage);
       return;
     }
 
@@ -36,7 +72,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login(email, password);
+      await login({ account: accountInput, password: passwordInput, rememberMe });
       router.push("/");
     } catch (error) {
       const message = error instanceof Error ? error.message : AUTH_UI_TEXT.loginFailed;
@@ -139,7 +175,10 @@ export default function LoginPage() {
 
             <div className="flex items-center justify-between text-sm">
               <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
-                <input type="checkbox" className="size-3.5 rounded border-input" />
+                <Checkbox
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(checked === true)}
+                />
                 记住我
               </label>
               <Link href="#" className="text-primary hover:underline">

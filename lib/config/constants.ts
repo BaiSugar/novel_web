@@ -3,6 +3,7 @@ export const DEFAULT_API_TIMEOUT_MS = 15_000;
 export const ENV_KEYS = {
   apiBaseUrl: "NEXT_PUBLIC_API_BASE_URL",
   apiTimeoutMs: "NEXT_PUBLIC_API_TIMEOUT_MS",
+  useMock: "NEXT_PUBLIC_USE_MOCK",
 } as const;
 
 export const API_CONTENT_TYPE = "application/json";
@@ -16,40 +17,35 @@ export const API_ENDPOINTS = {
   health: "/health",
   generateNovel: "/novels/generate",
   auth: {
-    register: "/auth/register",
-    login: "/auth/login",
-    refresh: "/auth/refresh",
-    logout: "/auth/logout",
-    me: "/auth/me",
+    register: "/v1/auth/register",
+    login: "/v1/auth/login",
+    refresh: "/v1/auth/refresh",
+    logout: "/v1/auth/logout",
+    me: "/v1/auth/me",
   },
-  // 小说业务接口
+  // 小说业务接口（RESTful 路径前缀 /v1/novel）
   novel: {
-    userInfo: "/user/info",
+    userInfo: "/v1/user/info",
     productList: "/v1/product/list",
     init: "/v1/init",
     modelStateLatest: "/v1/model-state/latest",
     config: "/v1/config",
-    booksPaginate: "/v1/books/paginate",
-    bookOptions: "/v1/book/options",
-    bookInfo: "/v1/book/info",
-    bookSummary: "/v1/book/summary",
-    bookDirs: "/v1/book/dirs",
-    createBook: "/v1/create/book",
-    updateBook: "/v1/update/book",
-    deleteBook: "/v1/delete/book",
-    forceDeleteBook: "/v1/force-delete/book",
-    restoreBook: "/v1/restore/book",
-    topBook: "/v1/top/book",
-    undoTopBook: "/v1/undo/top/book",
-    archiveBook: "/v1/archive/book",
-    unarchiveBook: "/v1/unarchive/book",
-    createChapter: "/v1/create/chapter",
-    chapter: "/v1/chapter",
-    chapters: "/v1/chapters",
-    updateChapterContent: "/v1/update/chapter/content",
-    updateChapterTitle: "/v1/update/chapter/title",
-    deleteChapters: "/v1/delete/chapters",
-    sortChapter: "/v1/sort/chapter",
+    // 作品管理（RESTful /v1/novel/books）
+    books: "/v1/novel/books",
+    bookDetail: (id: number) => `/v1/novel/books/${id}`,
+    createBook: "/v1/novel/books",
+    updateBook: (id: number) => `/v1/novel/books/${id}`,
+    archiveBook: (id: number) => `/v1/novel/books/${id}/archive`,
+    deleteBook: (id: number) => `/v1/novel/books/${id}`,
+    restoreBook: (id: number) => `/v1/novel/books/${id}/restore`,
+    permanentDeleteBook: (id: number) => `/v1/novel/books/${id}/permanent`,
+    // 章节管理（RESTful /v1/novel/chapters）
+    chapters: (bookId: number) => `/v1/novel/books/${bookId}/chapters`,
+    chapterDetail: (id: number) => `/v1/novel/chapters/${id}`,
+    createChapter: (bookId: number) => `/v1/novel/books/${bookId}/chapters`,
+    updateChapter: (id: number) => `/v1/novel/chapters/${id}`,
+    deleteChapter: (id: number) => `/v1/novel/chapters/${id}`,
+    reorderChapters: (bookId: number) => `/v1/novel/books/${bookId}/chapters/reorder`,
     glossary: "/v1/glossary",
     glossaryDirs: "/v1/glossary/dirs",
     createGlossary: "/v1/create/glossary",
@@ -130,6 +126,10 @@ export const API_ENDPOINTS = {
 
 export const AUTH_UI_TEXT = {
   mockInvalidCredentials: "账号或密码错误",
+  loginRequiredAccount: "请输入邮箱或用户名。",
+  loginRequiredPassword: "请输入密码。",
+  loginRequiredAccountAndPassword: "请输入邮箱/用户名和密码。",
+  loginPasswordTooShort: "密码至少需要 8 位。",
   loginFailed: "登录失败，请稍后重试。",
   logoutSuccess: "已退出登录",
   logoutFailed: "退出登录失败，请稍后重试。",
@@ -141,6 +141,13 @@ export const MOCK_AUTH_ACCOUNT = {
   password: "12345678",
 } as const;
 
+export const AUTH_STORAGE_KEYS = {
+  accessToken: "kose_access_token",
+  refreshToken: "kose_refresh_token",
+  expiresAt: "kose_token_expires_at",
+  rememberedCredentials: "kose_remembered_credentials",
+} as const;
+
 export const UI_MESSAGE_TEXT = {
   loading: "处理中，请稍后",
   success: "操作成功",
@@ -148,9 +155,33 @@ export const UI_MESSAGE_TEXT = {
   info: "请稍后",
 } as const;
 
+export const WORKS_UI_TEXT = {
+  createSuccess: "作品创建成功",
+  createFailed: "创建作品失败，请稍后重试",
+} as const;
+
+export const WORK_FORM_LIMITS = {
+  nameMaxLength: 30,
+  descriptionMaxLength: 500,
+} as const;
+
+export const WORK_TYPE_OPTIONS = [
+  {
+    value: "NOVEL",
+    label: "小说",
+    description: "章纲·正文·续写",
+  },
+  {
+    value: "SCRIPT",
+    label: "剧本",
+    description: "集纲·场景·对白",
+  },
+] as const;
+
 export const UI_MESSAGE_DEFAULTS = {
   durationMs: 2400,
   dismissAnimationMs: 180,
+  maxToastCount: 6,
 } as const;
 
 export const EDITOR_UI_TEXT = {

@@ -71,7 +71,7 @@ Authorization: Bearer <accessToken>
 
 - `accessToken` 存内存，用于普通业务请求。
 - `refreshToken` 存 `localStorage`，仅用于刷新令牌。
-- 收到 `401 UNAUTHORIZED` 后，使用 `refreshToken` 调用 `POST /auth/refresh`。
+- 收到 `401 UNAUTHORIZED` 后，使用 `refreshToken` 调用 `POST /v1/auth/refresh`。
 - 刷新成功后替换两类 token，并重试原请求。
 - 刷新失败后清除本地鉴权状态，并跳转登录页。
 
@@ -647,50 +647,245 @@ POST /cases/:id/like
 
 ## 10. 小说作品与章节
 
-以下接口由 `lib/api/novel.ts` 暴露，路径统一维护在 `API_ENDPOINTS.novel`。
+> 路由前缀 `/v1/novel`，全部需要登录。所有操作验证作品归属权。
+>
+> 路径统一维护在 `API_ENDPOINTS.novel`。
+>
+> 响应类型：`Book` 定义于 `types/api.ts`，`Chapter` 定义于 `types/api.ts`。
 
 ### 10.1 作品列表
 
 ```
-GET /v1/books/paginate
+GET /v1/novel/books
 ```
 
-**前端方法**：`fetchNovelBooks`
+**查询参数：**
 
-**查询参数**：
-
-| 参数 | 类型 | 必填 | 说明 |
+| 参数 | 类型 | 默认 | 说明 |
 |------|------|------|------|
-| `page` | number | 是 | 页码 |
-| `per_page` | number | 是 | 每页条数 |
-| `archived` | number | 否 | 是否归档 |
-| `is_trash` | number | 否 | 是否回收站 |
-| `dir_id` | string\|number | 否 | 目录 ID |
-| `keyword` | string | 否 | 搜索关键词 |
+| `page` | number | 1 | 页码 |
+| `pageSize` | number | 20 | 每页条数 |
+| `archived` | boolean | false | 是否归档 |
+| `isTrash` | number | 0 | 是否回收站（0=否，1=是） |
+| `keyword` | string | — | 搜索关键词（匹配名称） |
 
-**响应**：`ApiEnvelope<PaginatedResponse<NovelBookItem>>`
+**响应：** `ApiEnvelope<PaginatedItemsResponse<Book>>`
 
-`NovelBookItem` 当前前端确认消费字段：`id`、`name`、`description`、`type`、`total_words`、`created_at`、`order`。
+```json
+{
+  "code": "SUCCESS",
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "userId": 1,
+        "name": "阵纹纪元",
+        "description": "被驱逐的阵修少年...",
+        "type": "NOVEL",
+        "totalWords": 0,
+        "order": 0,
+        "archived": false,
+        "isTrash": false,
+        "createdAt": "2026-05-09T18:00:00.000Z",
+        "updatedAt": "2026-05-09T18:00:00.000Z"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20
+  }
+}
+```
 
-### 10.2 作品详情与目录
+### 10.2 作品详情
 
-| 前端方法 | 方法与路径 | 参数 | 响应类型 |
-|----------|------------|------|----------|
-| `fetchNovelBookInfo` | `GET /v1/book/info` | `id` | `NovelBookItem` |
-| `fetchNovelBookDirs` | `GET /v1/book/dirs` | `id` | `NovelBookDir[]` |
-| `createNovelBook` | `POST /v1/create/book` | 透传作品创建对象 | `unknown` |
-| `updateNovelBook` | `POST /v1/update/book` | 透传作品更新对象 | `unknown` |
-| `deleteNovelBook` | `POST /v1/delete/book` | `id` | `unknown` |
+```
+GET /v1/novel/books/:id
+```
 
-### 10.3 章节管理
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `:id` | number | 作品 ID |
 
-| 前端方法 | 方法与路径 | 参数 | 响应类型 |
-|----------|------------|------|----------|
-| `fetchNovelChapters` | `GET /v1/chapters` | `book_id` | `NovelChapterItem[]` |
-| `fetchNovelChapter` | `GET /v1/chapter` | `chapter_id` | `NovelChapterItem` |
-| `createNovelChapter` | `POST /v1/create/chapter` | `book_id`, `volume_id?` | `CreateNovelEntityResponse` |
-| `updateNovelChapterContent` | `POST /v1/update/chapter/content` | `chapter_id`, `content` | `unknown` |
-| `updateNovelChapterTitle` | `POST /v1/update/chapter/title` | `chapter_id`, `title` | `unknown` |
+**响应：** `ApiEnvelope<Book>`
+
+### 10.3 创建作品
+
+```
+POST /v1/novel/books
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `name` | string | 是 | 作品名称，1-255 位 |
+| `description` | string | 否 | 作品简介 |
+| `type` | string | 否 | 作品类型：`"NOVEL"`（小说）、`"SCRIPT"`（剧本） |
+
+```json
+{
+  "name": "阵纹纪元",
+  "description": "被驱逐的阵修少年，在边境废城发现失落古阵。",
+  "type": "NOVEL"
+}
+```
+
+**响应：** `ApiEnvelope<Book>`，message 为 "创建成功"。
+
+### 10.4 更新作品
+
+```
+PUT /v1/novel/books/:id
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `name` | string | 否 | 作品名称，1-255 位 |
+| `description` | string | 否 | 作品简介 |
+| `type` | string | 否 | 作品类型 |
+
+**响应：** `ApiEnvelope<Book>`，message 为 "更新成功"。
+
+### 10.5 归档/取消归档
+
+```
+PUT /v1/novel/books/:id/archive
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `archived` | boolean | 是 | 是否归档 |
+
+**响应：** `ApiEnvelope<Book>`
+
+### 10.6 移入回收站（软删除）
+
+```
+DELETE /v1/novel/books/:id
+```
+
+**响应：** `ApiEnvelope<null>`，message 为 "已移入回收站"。
+
+> 软删除后作品 `isTrash` 变为 `true`，可通过恢复接口还原。
+
+### 10.7 恢复回收站作品
+
+```
+POST /v1/novel/books/:id/restore
+```
+
+**响应：** `ApiEnvelope<Book>`，message 为 "已恢复"。
+
+### 10.8 永久删除
+
+```
+DELETE /v1/novel/books/:id/permanent
+```
+
+> 仅可对回收站中的作品执行。会级联删除所有章节。
+
+**响应：** `ApiEnvelope<null>`，message 为 "已永久删除"。
+
+### 10.9 章节列表
+
+```
+GET /v1/novel/books/:bookId/chapters
+```
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `:bookId` | number | 作品 ID |
+
+**响应：** `ApiEnvelope<Chapter[]>`
+
+```json
+{
+  "code": "SUCCESS",
+  "data": [
+    {
+      "id": 1,
+      "bookId": 1,
+      "title": "废城觉醒",
+      "content": "夜色如墨，林阵站在废城中央...",
+      "order": 0,
+      "wordCount": 1024,
+      "createdAt": "2026-05-09T18:30:00.000Z",
+      "updatedAt": "2026-05-09T18:30:00.000Z"
+    }
+  ]
+}
+```
+
+### 10.10 章节详情
+
+```
+GET /v1/novel/chapters/:id
+```
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `:id` | number | 章节 ID |
+
+**响应：** `ApiEnvelope<Chapter>`
+
+### 10.11 创建章节
+
+```
+POST /v1/novel/books/:bookId/chapters
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `title` | string | 是 | 章节标题，1-500 位 |
+| `content` | string | 否 | 章节正文 |
+
+路径参数 `:bookId` 指定所属作品。
+
+**响应：** `ApiEnvelope<Chapter>`，message 为 "创建成功"。
+
+> 创建后自动更新作品的 `totalWords` 字数统计。
+
+### 10.12 更新章节
+
+```
+PUT /v1/novel/chapters/:id
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `title` | string | 否 | 章节标题，1-500 位 |
+| `content` | string | 否 | 章节正文 |
+
+**响应：** `ApiEnvelope<Chapter>`，message 为 "更新成功"。
+
+> 更新正文后自动重算字数并更新作品的 `totalWords`。
+
+### 10.13 删除章节
+
+```
+DELETE /v1/novel/chapters/:id
+```
+
+**响应：** `ApiEnvelope<null>`，message 为 "删除成功"。
+
+> 删除后自动更新作品的 `totalWords` 字数统计。
+
+### 10.14 章节排序
+
+```
+PUT /v1/novel/books/:bookId/chapters/reorder
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `ids` | number[] | 是 | 按新顺序排列的章节 ID 列表 |
+
+```json
+{
+  "ids": [3, 1, 2]
+}
+```
+
+**响应：** `ApiEnvelope<null>`，message 为 "排序成功"。
 
 ---
 
@@ -1084,7 +1279,7 @@ GET /auth/me
 
 所有接口对应的 TypeScript 类型定义位于：
 
-- `types/api.ts` — 通用响应信封、错误响应、分页结构、通用 ID、首页生成器基础类型
+- `types/api.ts` — 通用响应信封、错误响应、分页结构、通用 ID、首页生成器基础类型、作品（`Book`）与章节（`Chapter`）类型、请求/响应接口契约
 - `types/novel.ts` — 小说作品、章节、词条、角色、AI 生成、海报生成、对话消息类型
 - `types/user.ts` — 用户额度、套餐、商品列表类型
 - `types/shortcut.ts` — 快捷指令、收藏用户、授权申请类型
@@ -1098,5 +1293,5 @@ GET /auth/me
 | 日期 | 说明 |
 |------|------|
 | 2026-05-09 | 补充鉴权 API 文档、Bearer Token 传递方式、刷新令牌流程与错误示例 |
-| 2026-05-09 | 补充当前 `lib/api/novel.ts` 已移植的小说业务接口，并同步拆分后的类型文件引用 |
+| 2026-05-09 | 重写第 10 节为新的 RESTful 作品与章节 API（路由前缀 `/v1/novel`），新增 `Book`、`Chapter` 类型及 `API_ENDPOINTS.novel` |
 | 2026-03-08 | 初版，包含生成器、工作流、案例全部接口 |
