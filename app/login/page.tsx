@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { login } from "@/lib/api/auth";
+import { AUTH_UI_TEXT } from "@/lib/config/constants";
+import { appMessage } from "@/lib/utils";
 
 const FEATURES = [
   { icon: Wand, label: "AI 智能生成", desc: "一句话梗概即可生成完整网文方案" },
@@ -22,10 +24,27 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLogin = () => {
-    login(email, password);
-    router.push("/");
+  const handleLogin = async () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    setErrorMessage("");
+    setIsSubmitting(true);
+
+    try {
+      await login(email, password);
+      router.push("/");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : AUTH_UI_TEXT.loginFailed;
+      setErrorMessage(message);
+      appMessage.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -42,7 +61,7 @@ export default function LoginPage() {
             <div className="mb-6 flex size-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
               <Sparkles className="size-7 text-white" />
             </div>
-            <h1 className="text-4xl font-bold tracking-tight text-white xl:text-5xl">星月写作</h1>
+            <h1 className="text-4xl font-bold tracking-tight text-white xl:text-5xl">灵感写作</h1>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-white/80">
               面向中文网文创作者的 AI 创作工作台，从灵感、设定到章节结构，帮你更快落稿。
             </p>
@@ -72,7 +91,7 @@ export default function LoginPage() {
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary">
               <Sparkles className="size-6 text-primary-foreground" />
             </div>
-            <h1 className="text-2xl font-bold">星月写作</h1>
+            <h1 className="text-2xl font-bold">灵感写作</h1>
           </div>
 
           <div className="mb-8">
@@ -102,7 +121,11 @@ export default function LoginPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className="pr-10"
-                  onKeyDown={(event) => event.key === "Enter" && handleLogin()}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      void handleLogin();
+                    }
+                  }}
                 />
                 <button
                   type="button"
@@ -124,8 +147,10 @@ export default function LoginPage() {
               </Link>
             </div>
 
-            <Button className="w-full" size="lg" onClick={handleLogin}>
-              登录
+            {errorMessage ? <p className="text-sm text-destructive">{errorMessage}</p> : null}
+
+            <Button className="w-full" size="lg" onClick={handleLogin} disabled={isSubmitting}>
+              {isSubmitting ? "登录中..." : "登录"}
             </Button>
           </div>
 

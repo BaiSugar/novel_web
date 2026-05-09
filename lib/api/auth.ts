@@ -1,16 +1,8 @@
-// 认证 API：根据环境变量 NEXT_PUBLIC_USE_MOCK 切换 mock / 真实 API
-//
-// 关键设计：
-//   1. mock 逻辑直接内联在 USE_MOCK 条件分支中，不使用 import("@/lib/mock")
-//      确保生产构建时 mock 代码不会被打包
-//   2. 默认走 mock：只有显式设置 NEXT_PUBLIC_USE_MOCK=false 时才走真实 API
-//      避免因 .env 未被加载导致异常
-//   3. process.env.NEXT_PUBLIC_USE_MOCK 在构建时被内联为常量
-//      当值为 "false" 时，整个 USE_MOCK 分支为 dead code，Turbopack tree-shaking 移除
-//   4. 组件统一从 @/lib/api 导入，切换只需改 .env 一行
-//
-// 本地开发：  不设置或 NEXT_PUBLIC_USE_MOCK=true  → 使用 localStorage mock
-// 生产构建：  NEXT_PUBLIC_USE_MOCK=false → mock 代码被 tree-shaking 完全剔除
+import { API_ENDPOINTS, AUTH_UI_TEXT, MOCK_AUTH_ACCOUNT } from "@/lib/config/constants";
+import type { AuthSession, AuthUser, LoginRequest, LogoutRequest, RegisterRequest } from "@/types/api";
+
+import { requestApi } from "./client";
+import { clearAuthTokens, getRefreshToken, storeAuthTokens } from "./authTokenStore";
 
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 const AUTH_KEY = "kose_mock_auth";
@@ -23,23 +15,138 @@ export interface MockUser {
 
 const MOCK_USER: MockUser = {
   nickname: "创作者",
-  email: "creator@example.com",
+  email: MOCK_AUTH_ACCOUNT.email,
   avatar: "",
 };
 
+const MOCK_AUTH_USER: AuthUser = {
+  id: 1,
+  username: MOCK_AUTH_ACCOUNT.username,
+  email: MOCK_USER.email,
+  role: "AUTHOR",
+  status: "ACTIVE",
+  lastLoginAt: null,
+  createdAt: "2026-05-09T00:00:00.000Z",
+  updatedAt: "2026-05-09T00:00:00.000Z",
+};
+
+const MOCK_SESSION: AuthSession = {
+  user: MOCK_AUTH_USER,
+  tokens: {
+    accessToken: "mock-access-token",
+    refreshToken: "mock-refresh-token",
+    expiresIn: 900,
+  },
+};
+
+function validateMockLogin(request: LoginRequest) {
+  const account = request.account.trim();
+  const password = request.password;
+  const accountMatched = account === MOCK_AUTH_ACCOUNT.username || account === MOCK_AUTH_ACCOUNT.email;
+
+  if (!accountMatched || password !== MOCK_AUTH_ACCOUNT.password) {
+    throw new Error(AUTH_UI_TEXT.mockInvalidCredentials);
+  }
+}
+
+function persistSession(session: AuthSession) {
+  storeAuthTokens(session.tokens);
+  return session;
+}
+
 export function isLoggedIn(): boolean {
-  if (!USE_MOCK) return false;
   if (typeof window === "undefined") return false;
-  return localStorage.getItem(AUTH_KEY) === "1";
+
+  if (USE_MOCK) {
+    return localStorage.getItem(AUTH_KEY) === "1";
+  }
+
+  return Boolean(getRefreshToken());
 }
 
-export function login(_email: string, _password: string): MockUser {
-  if (!USE_MOCK) throw new Error("真实 API 尚未实现");
-  localStorage.setItem(AUTH_KEY, "1");
-  return MOCK_USER;
+export async function register(request: RegisterRequest) {
+  if (USE_MOCK) {
+    localStorage.setItem(AUTH_KEY, "1");
+    return persistSession(MOCK_SESSION);
+  }
+
+  const response = await requestApi<AuthSession>(API_ENDPOINTS.auth.register, {
+    method: "POST",
+    body: request,
+    auth: false,
+  });
+
+  return persistSession(response.data);
 }
 
-export function logout(): void {
-  if (!USE_MOCK) return;
-  localStorage.removeItem(AUTH_KEY);
+export function login(account: string, password: string): Promise<AuthSession>;
+export function login(request: LoginRequest): Promise<AuthSession>;
+export async function login(accountOrRequest: string | LoginRequest, password?: string) {
+  const request =
+    typeof accountOrRequest === "string"
+      ? { account: accountOrRequest, password: password ?? "" }
+      : accountOrRequest;
+
+  if (USE_MOCK) {
+    validateMockLogin(request);
+    localStorage.setItem(AUTH_KEY, "1");
+    return persistSession(MOCK_SESSION);
+  }
+
+  const response = await requestApi<AuthSession>(API_ENDPOINTS.auth.login, {
+    method: "POST",
+    body: request,
+    auth: false,
+  });
+
+  return persistSession(response.data);
+}
+
+export async function refreshAuthSession(refreshToken = getRefreshToken()) {
+  if (!refreshToken) {
+    clearAuthTokens();
+    return null;
+  }
+
+  if (USE_MOCK) {
+    return persistSession(MOCK_SESSION);
+  }
+
+  const response = await requestApi<AuthSession>(API_ENDPOINTS.auth.refresh, {
+    method: "POST",
+    body: { refreshToken },
+    auth: false,
+    skipAuthRefresh: true,
+  });
+
+  return persistSession(response.data);
+}
+
+export async function logout(refreshToken = getRefreshToken()): Promise<void> {
+  if (USE_MOCK) {
+    localStorage.removeItem(AUTH_KEY);
+    clearAuthTokens();
+    return;
+  }
+
+  try {
+    if (refreshToken) {
+      const body: LogoutRequest = { refreshToken };
+      await requestApi<boolean>(API_ENDPOINTS.auth.logout, {
+        method: "POST",
+        body,
+        skipAuthRefresh: true,
+      });
+    }
+  } finally {
+    clearAuthTokens();
+  }
+}
+
+export async function fetchCurrentUser() {
+  const response = await requestApi<AuthUser>(API_ENDPOINTS.auth.me, {
+    method: "GET",
+  });
+
+  return response.data;
 }

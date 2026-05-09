@@ -27,6 +27,7 @@ D:\nodejs\kose
 │   │   ├── worksCard.tsx            # 作品卡片组件
 │   │   └── worksPanel.tsx           # 作品面板
 │   ├── workEditor/
+│   │   ├── aiGeneratePanel.tsx         # AI 写作生成配置面板
 │   │   ├── editorCanvas.tsx            # 中间内容编辑区（Tiptap + ProseMirror）
 │   │   ├── editorCanvasEmptyState.tsx  # 编辑区空状态占位组件
 │   │   ├── editorCanvasToolbar.tsx     # 编辑区工具栏组件
@@ -64,6 +65,7 @@ D:\nodejs\kose
 │   │   ├── tabs.tsx                 # shadcn Tabs
 │   │   ├── textarea.tsx             # shadcn Textarea
 │   │   └── tooltip.tsx              # shadcn Tooltip
+│   ├── messageProvider.tsx          # 全局消息提示展示层
 │   └── welcomeModal.tsx             # 新用户欢迎弹窗
 ├── docs/
 │   ├── api-documentation.md         # 后端 API 对接文档
@@ -71,11 +73,14 @@ D:\nodejs\kose
 │   └── project-structure.md         # 项目结构说明
 ├── lib/
 │   ├── api/
+│   │   ├── auth.ts                  # 鉴权 API、登录注册、刷新令牌与登出
+│   │   ├── authTokenStore.ts        # 浏览器端 accessToken / refreshToken 存取
 │   │   ├── case.ts                  # 案例相关 API 方法
-│   │   ├── client.ts                # API 请求客户端与错误处理
+│   │   ├── client.ts                # API 请求客户端、Bearer Token 注入与错误处理
 │   │   ├── index.ts                 # API 模块出口
-│   │   ├── novel.ts                 # 网文生成相关 API 方法
-│   │   └── workflow.ts              # 工作流相关 API 方法
+│   │   ├── novel.ts                 # 网文生成与小说业务 API 方法
+│   │   ├── workflow.ts              # 工作流相关 API 方法
+│   │   └── workflows.ts             # 本地工作流 mock 数据兼容出口
 │   ├── config/
 │   │   ├── constants.ts             # API 端点、默认值与通用常量
 │   │   └── env.ts                   # 环境变量解析
@@ -87,13 +92,17 @@ D:\nodejs\kose
 │   │   └── works.ts                 # 作品 mock 数据
 │   ├── utils/
 │   │   ├── cn.ts                    # className 合并工具
-│   │   └── index.ts                 # 工具模块出口
+│   │   ├── index.ts                 # 工具模块出口
+│   │   └── message.ts               # 全局消息提示触发工具
 │   └── siteData.ts                  # 首页展示内容与静态业务数据
 ├── public/                          # 静态资源
 ├── types/
-│   ├── api.ts                       # 后端接口契约类型
+│   ├── api.ts                       # 通用后端接口契约类型
 │   ├── case.ts                      # 案例业务类型
+│   ├── novel.ts                     # 小说、章节、词条、AI 生成类型
+│   ├── shortcut.ts                  # 快捷指令、授权与收藏管理类型
 │   ├── site.ts                      # 展示数据类型
+│   ├── user.ts                      # 用户额度、套餐与商品类型
 │   ├── workEditor.ts                # 作品编辑业务类型
 │   └── workflow.ts                  # 工作流业务类型
 ├── .env.example                     # 环境变量示例
@@ -128,6 +137,7 @@ app/page.tsx
 
 app/works/[id]/page.tsx
 └── components/workEditor/editorPage.tsx
+    ├── components/workEditor/aiGeneratePanel.tsx
     ├── components/workEditor/editorTopbar.tsx
     ├── components/workEditor/editorLeftPanel.tsx
     │   └── components/workEditor/editorChapterCard.tsx
@@ -154,10 +164,12 @@ app/workflows/page.tsx
     └── components/ui/*
 
 lib/api/
-├── novel.ts                         # 生成器相关 API
-├── workflow.ts                      # 工作流相关 API
-├── case.ts                          # 案例相关 API
-└── client.ts                        # 通用请求客户端
+├── auth.ts                         # 鉴权 API、登录注册、刷新令牌与登出
+├── authTokenStore.ts               # 浏览器端 token 存取
+├── novel.ts                        # 生成器与小说业务 API
+├── workflow.ts                     # 工作流相关 API
+├── case.ts                         # 案例相关 API
+└── client.ts                       # 通用请求客户端、Bearer Token 注入与 401 刷新重试
 ```
 
 ## 路由规划

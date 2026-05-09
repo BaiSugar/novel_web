@@ -1,6 +1,8 @@
 import { appConfig } from "@/lib/config/env";
-import { API_CONTENT_TYPE, API_ERROR_MESSAGES } from "@/lib/config/constants";
-import type { ApiEnvelope, ApiErrorBody } from "@/types/api";
+import { API_CONTENT_TYPE, API_ENDPOINTS, API_ERROR_MESSAGES } from "@/lib/config/constants";
+import type { ApiEnvelope, ApiErrorBody, AuthSession } from "@/types/api";
+
+import { clearAuthTokens, getAccessToken, getRefreshToken, storeAuthTokens } from "./authTokenStore";
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -17,6 +19,8 @@ export class ApiClientError extends Error {
 interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   timeoutMs?: number;
+  auth?: boolean;
+  skipAuthRefresh?: boolean;
 }
 
 function resolveApiUrl(path: string) {
@@ -41,30 +45,85 @@ async function parseJsonSafely(response: Response) {
   }
 }
 
-export async function requestApi<T>(path: string, options: RequestOptions = {}) {
+async function sendRequest<T>(path: string, options: RequestOptions = {}) {
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), options.timeoutMs ?? appConfig.apiTimeoutMs);
+  const { auth = true, body, headers, skipAuthRefresh: _skipAuthRefresh, timeoutMs: _timeoutMs, ...requestOptions } = options;
+  void _skipAuthRefresh;
+  void _timeoutMs;
+  const accessToken = auth ? getAccessToken() : null;
 
   try {
     const response = await fetch(resolveApiUrl(path), {
-      ...options,
+      ...requestOptions,
       headers: {
         Accept: API_CONTENT_TYPE,
         "Content-Type": API_CONTENT_TYPE,
-        ...options.headers,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...headers,
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
     const payload = await parseJsonSafely(response);
 
     if (!response.ok) {
-      const body = payload as ApiErrorBody | undefined;
-      throw new ApiClientError(body?.message ?? response.statusText, response.status, body);
+      const errorBody = payload as ApiErrorBody | undefined;
+      throw new ApiClientError(errorBody?.message ?? response.statusText, response.status, errorBody);
     }
 
     return payload as ApiEnvelope<T>;
   } finally {
     globalThis.clearTimeout(timeout);
+  }
+}
+
+async function refreshTokens() {
+  const refreshToken = getRefreshToken();
+
+  if (!refreshToken) {
+    return null;
+  }
+
+  try {
+    const response = await sendRequest<AuthSession>(API_ENDPOINTS.auth.refresh, {
+      method: "POST",
+      body: { refreshToken },
+      auth: false,
+      skipAuthRefresh: true,
+    });
+
+    storeAuthTokens(response.data.tokens);
+    return response.data;
+  } catch {
+    clearAuthTokens();
+    return null;
+  }
+}
+
+export async function requestApi<T>(path: string, options: RequestOptions = {}) {
+  try {
+    return await sendRequest<T>(path, options);
+  } catch (error) {
+    const shouldRefresh =
+      error instanceof ApiClientError &&
+      error.status === 401 &&
+      options.auth !== false &&
+      options.skipAuthRefresh !== true;
+
+    if (!shouldRefresh) {
+      throw error;
+    }
+
+    const refreshedSession = await refreshTokens();
+
+    if (!refreshedSession) {
+      throw error;
+    }
+
+    return sendRequest<T>(path, {
+      ...options,
+      skipAuthRefresh: true,
+    });
   }
 }

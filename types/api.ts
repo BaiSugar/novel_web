@@ -5,6 +5,51 @@ export interface ApiEnvelope<T> {
   requestId?: string;
 }
 
+export type AuthRole = "ADMIN" | "AUTHOR";
+
+export type AuthUserStatus = "ACTIVE" | "BANNED" | "DELETED";
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  role: AuthRole;
+  status: AuthUserStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+export interface AuthSession {
+  user: AuthUser;
+  tokens: AuthTokens;
+}
+
+export interface RegisterRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  account: string;
+  password: string;
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string;
+}
+
+export interface LogoutRequest {
+  refreshToken: string;
+}
+
 export interface ApiErrorBody {
   code: string;
   message: string;
@@ -54,4 +99,12 @@ export interface WorkItem {
 export interface WorkListResponse {
   data: WorkItem[];
   next_page_url: string | null;
+}
+
+export type ApiPrimitiveId = string | number;
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total?: number;
+  next_page_url?: string | null;
 }

@@ -7,18 +7,24 @@ import type { EditorChapter } from "@/types/workEditor";
 
 const CHAPTER_CARD_ACTIONS = [
   { id: "summary", label: "概要", className: "bg-[#dce9ff] text-[#4f7fe8] hover:bg-[#cddfff]" },
-  { id: "edit",   label: "编辑", className: "bg-[#dcfce7] text-[#16a34a] hover:bg-[#c3f5d5]" },
+  { id: "edit", label: "编辑", className: "bg-[#dcfce7] text-[#16a34a] hover:bg-[#c3f5d5]" },
   { id: "delete", label: "删除", className: "bg-[#fee2e2] text-[#dc2626] hover:bg-[#fdd5d5]" },
-  { id: "more",   label: "...",  className: "bg-[#eef2f7] text-[#94a3b8] hover:bg-[#e2e8f0]" },
+  { id: "more", label: "...", className: "bg-[#eef2f7] text-[#94a3b8] hover:bg-[#e2e8f0]" },
 ] as const;
 
 interface EditorChapterCardProps {
   chapter: EditorChapter;
   active: boolean;
   onSelect: () => void;
+  hideActions?: boolean;
 }
 
-export function EditorChapterCard({ chapter, active, onSelect }: EditorChapterCardProps) {
+export function EditorChapterCard({
+  chapter,
+  active,
+  onSelect,
+  hideActions = false,
+}: EditorChapterCardProps) {
   return (
     <button
       type="button"
@@ -39,32 +45,36 @@ export function EditorChapterCard({ chapter, active, onSelect }: EditorChapterCa
         </div>
         <div className="flex items-center gap-2 text-[#94a3b8]">
           <span className="text-xs">{chapter.words} 字</span>
-          <Bookmark
-            className={cn(
-              "size-4",
-              chapter.isBookmarked
-                ? "fill-[#f59e0b] text-[#f59e0b]"
-                : "text-[#cbd5e1]",
-            )}
-          />
+          {!hideActions ? (
+            <Bookmark
+              className={cn(
+                "size-4",
+                chapter.isBookmarked
+                  ? "fill-[#f59e0b] text-[#f59e0b]"
+                  : "text-[#cbd5e1]",
+              )}
+            />
+          ) : null}
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        {CHAPTER_CARD_ACTIONS.map((action) => (
-          <button
-            type="button"
-            key={action.id}
-            className={cn(
-              "inline-flex h-8 min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-all duration-200 active:scale-[0.97]",
-              action.id === "more" ? "w-9 px-0" : "flex-1",
-              action.className,
-            )}
-          >
-            {action.label}
-          </button>
-        ))}
-      </div>
+      {!hideActions ? (
+        <div className="mt-3 flex items-center gap-2">
+          {CHAPTER_CARD_ACTIONS.map((action) => (
+            <button
+              type="button"
+              key={action.id}
+              className={cn(
+                "inline-flex h-8 min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-all duration-200 active:scale-[0.97]",
+                action.id === "more" ? "w-9 px-0" : "flex-1",
+                action.className,
+              )}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </button>
   );
 }

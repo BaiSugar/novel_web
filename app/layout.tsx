@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Merriweather } from "next/font/google";
 
+import { MessageProvider } from "@/components/messageProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="zh-CN" className={cn("font-serif", merriweather.variable, instrumentSansHeading.variable)}>
       <body>
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          {children}
+          <MessageProvider />
+        </TooltipProvider>
       </body>
     </html>
   );

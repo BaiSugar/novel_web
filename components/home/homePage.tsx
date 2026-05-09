@@ -14,6 +14,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Sidebar } from "@/components/home/sidebar";
@@ -28,7 +29,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { WelcomeModal } from "@/components/welcomeModal";
-import { cn } from "@/lib/utils";
+import { logout } from "@/lib/api/auth";
+import { AUTH_UI_TEXT } from "@/lib/config/constants";
+import { appMessage, cn } from "@/lib/utils";
 
 const WORKBENCH_NAV_ITEMS = [
   { label: "作品", icon: "file-text", href: "#works" },
@@ -101,6 +104,7 @@ function DiscoverCard({ item }: { item: DiscoverItem }) {
 }
 
 export function HomePage() {
+  const router = useRouter();
   const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [activeNav, setActiveNav] = useState("#works");
@@ -126,6 +130,20 @@ export function HomePage() {
     });
   }, [category, search]);
 
+  const handleLogout = async () => {
+    const loadingId = appMessage.loading();
+
+    try {
+      await logout();
+      appMessage.hide(loadingId);
+      appMessage.success(AUTH_UI_TEXT.logoutSuccess);
+      router.replace("/login");
+    } catch {
+      appMessage.hide(loadingId);
+      appMessage.error(AUTH_UI_TEXT.logoutFailed);
+    }
+  };
+
   return (
     <div className="relative h-dvh overflow-hidden bg-background">
       <header className="fixed inset-x-0 top-0 z-50 flex h-[59px] items-center justify-between border-b bg-card px-3 md:px-4">
@@ -146,7 +164,7 @@ export function HomePage() {
                 <Button variant="ghost" size="sm" className="w-full justify-start text-xs">
                   我的作品
                 </Button>
-                <Button variant="ghost" size="sm" className="w-full justify-start text-xs">
+                <Button variant="ghost" size="sm" className="w-full justify-start text-xs" onClick={handleLogout}>
                   退出登录
                 </Button>
               </div>
@@ -159,7 +177,7 @@ export function HomePage() {
         </div>
 
         <div className="pointer-events-none absolute left-1/2 max-w-[42vw] -translate-x-1/2 md:max-w-none">
-          <h1 className="truncate text-sm font-bold tracking-wide md:text-lg">星月写作</h1>
+          <h1 className="truncate text-sm font-bold tracking-wide md:text-lg">灵感写作</h1>
         </div>
 
         <div className="flex items-center gap-0.5 md:gap-1">

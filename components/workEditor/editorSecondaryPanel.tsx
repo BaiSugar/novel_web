@@ -24,6 +24,8 @@ interface EditorSecondaryPanelProps {
   onSelectionChange: (chapterId: number | null) => void;
   onTitleChange: (chapterId: number, value: string) => void;
   onContentCountChange: (chapterId: number, count: number) => void;
+  syncContent?: object | null;
+  onContentChange?: (content: object) => void;
 }
 
 export function EditorSecondaryPanel({
@@ -34,6 +36,8 @@ export function EditorSecondaryPanel({
   onSelectionChange,
   onTitleChange,
   onContentCountChange,
+  syncContent,
+  onContentChange,
 }: EditorSecondaryPanelProps) {
   return (
     <EditorCanvas
@@ -82,6 +86,10 @@ export function EditorSecondaryPanel({
       onContentCountChange={(count) => {
         if (!secondaryChapter) return;
         onContentCountChange(secondaryChapter.id, count);
+      }}
+      syncContent={syncContent}
+      onContentChange={(content) => {
+        onContentChange?.(content);
       }}
     />
   );

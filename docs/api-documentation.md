@@ -11,6 +11,14 @@
 7. [工作流分类](#7-工作流分类)
 8. [运行历史](#8-运行历史)
 9. [用户案例](#9-用户案例)
+10. [小说作品与章节](#10-小说作品与章节)
+11. [词条与角色](#11-词条与角色)
+12. [AI 生成与对话](#12-ai-生成与对话)
+13. [用户额度与商品](#13-用户额度与商品)
+14. [快捷指令与授权管理](#14-快捷指令与授权管理)
+15. [V1 工作流运行与授权管理](#15-v1-工作流运行与授权管理)
+16. [鉴权 API](#16-鉴权-api)
+17. [前端类型引用](#17-前端类型引用)
 
 ---
 
@@ -53,7 +61,21 @@ HTTP 状态码非 2xx 时，响应体为 `ApiErrorBody`：
 
 ### 1.5 鉴权
 
-（待定。根据后续需求补充 Cookie/Token 传递方式。）
+需要登录态的接口统一通过请求头传递访问令牌：
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+前端登录或注册成功后保存 `accessToken` 与 `refreshToken`：
+
+- `accessToken` 存内存，用于普通业务请求。
+- `refreshToken` 存 `localStorage`，仅用于刷新令牌。
+- 收到 `401 UNAUTHORIZED` 后，使用 `refreshToken` 调用 `POST /auth/refresh`。
+- 刷新成功后替换两类 token，并重试原请求。
+- 刷新失败后清除本地鉴权状态，并跳转登录页。
+
+刷新令牌接口会签发新的 token 组；旧 `refreshToken` 立即失效，重复使用旧值会撤销整个 token 族。
 
 ### 1.6 分页规范
 
@@ -183,7 +205,7 @@ GET /workflows/shared
         "rating_display": "4.8",
         "usage_count": 1234,
         "author": {
-          "nickname": "星月写作",
+          "nickname": "灵感写作",
           "avatar": "https://cdn.example.com/avatar/1.png",
           "uid": 1,
           "is_official": true,
@@ -225,7 +247,7 @@ GET /workflows/shared/:id
     "name": "玄幻开篇生成",
     "description": "自动生成东方玄幻小说开篇设定与大纲",
     "author": {
-      "nickname": "星月写作",
+      "nickname": "灵感写作",
       "avatar": "https://cdn.example.com/avatar/1.png",
       "uid": 1,
       "is_official": true,
@@ -426,7 +448,7 @@ GET /workflows/favorites
         "name": "玄幻开篇生成",
         "description": "自动生成东方玄幻小说开篇设定与大纲",
         "author": {
-          "nickname": "星月写作",
+          "nickname": "灵感写作",
           "avatar": "https://cdn.example.com/avatar/1.png",
           "uid": 1,
           "is_official": true,
@@ -623,13 +645,451 @@ POST /cases/:id/like
 
 ---
 
-## 前端类型引用
+## 10. 小说作品与章节
+
+以下接口由 `lib/api/novel.ts` 暴露，路径统一维护在 `API_ENDPOINTS.novel`。
+
+### 10.1 作品列表
+
+```
+GET /v1/books/paginate
+```
+
+**前端方法**：`fetchNovelBooks`
+
+**查询参数**：
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `page` | number | 是 | 页码 |
+| `per_page` | number | 是 | 每页条数 |
+| `archived` | number | 否 | 是否归档 |
+| `is_trash` | number | 否 | 是否回收站 |
+| `dir_id` | string\|number | 否 | 目录 ID |
+| `keyword` | string | 否 | 搜索关键词 |
+
+**响应**：`ApiEnvelope<PaginatedResponse<NovelBookItem>>`
+
+`NovelBookItem` 当前前端确认消费字段：`id`、`name`、`description`、`type`、`total_words`、`created_at`、`order`。
+
+### 10.2 作品详情与目录
+
+| 前端方法 | 方法与路径 | 参数 | 响应类型 |
+|----------|------------|------|----------|
+| `fetchNovelBookInfo` | `GET /v1/book/info` | `id` | `NovelBookItem` |
+| `fetchNovelBookDirs` | `GET /v1/book/dirs` | `id` | `NovelBookDir[]` |
+| `createNovelBook` | `POST /v1/create/book` | 透传作品创建对象 | `unknown` |
+| `updateNovelBook` | `POST /v1/update/book` | 透传作品更新对象 | `unknown` |
+| `deleteNovelBook` | `POST /v1/delete/book` | `id` | `unknown` |
+
+### 10.3 章节管理
+
+| 前端方法 | 方法与路径 | 参数 | 响应类型 |
+|----------|------------|------|----------|
+| `fetchNovelChapters` | `GET /v1/chapters` | `book_id` | `NovelChapterItem[]` |
+| `fetchNovelChapter` | `GET /v1/chapter` | `chapter_id` | `NovelChapterItem` |
+| `createNovelChapter` | `POST /v1/create/chapter` | `book_id`, `volume_id?` | `CreateNovelEntityResponse` |
+| `updateNovelChapterContent` | `POST /v1/update/chapter/content` | `chapter_id`, `content` | `unknown` |
+| `updateNovelChapterTitle` | `POST /v1/update/chapter/title` | `chapter_id`, `title` | `unknown` |
+
+---
+
+## 11. 词条与角色
+
+词条和角色在当前前端统一建模为 `NovelKnowledgeItem`，目录统一建模为 `NovelSimpleDir`。
+
+### 11.1 词条
+
+| 前端方法 | 方法与路径 | 参数 | 响应类型 |
+|----------|------------|------|----------|
+| `fetchNovelGlossary` | `GET /v1/glossary` | `id`（作品 ID） | `NovelKnowledgeItem[]` |
+| `fetchNovelGlossaryDirs` | `GET /v1/glossary/dirs` | `id`（作品 ID） | `NovelSimpleDir[]` |
+| `createNovelGlossary` | `POST /v1/create/glossary` | 透传词条创建对象 | `CreateNovelEntityResponse` |
+| `updateNovelGlossary` | `POST /v1/update/glossary` | 透传词条更新对象 | `unknown` |
+
+### 11.2 角色
+
+| 前端方法 | 方法与路径 | 参数 | 响应类型 |
+|----------|------------|------|----------|
+| `fetchNovelCharacters` | `GET /v1/characters` | `id`（作品 ID） | `NovelKnowledgeItem[]` |
+| `fetchNovelCharacterDirs` | `GET /v1/character/dirs` | `id`（作品 ID） | `NovelSimpleDir[]` |
+| `createNovelCharacter` | `POST /v1/create/character` | 透传角色创建对象 | `CreateNovelEntityResponse` |
+| `updateNovelCharacter` | `POST /v1/update/character` | 透传角色更新对象 | `unknown` |
+
+---
+
+## 12. AI 生成与对话
+
+模型调用、鉴权、额度、内容审核与持久化由后端承接。前端只提交参数、展示状态和处理返回结果。
+
+### 12.1 章节续写
+
+```
+POST /v1/continue/chapter
+```
+
+**前端方法**：`continueNovelChapter`
+
+**请求体**：`ContinueChapterRequest`
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `book_id` | string\|number | 作品 ID |
+| `chapter_id` | string\|number | 当前章节 ID |
+| `model` | string | 模型标识 |
+| `expand_plot` | string | 扩写方向 |
+| `characters` | unknown[] | 关联角色 |
+| `glossaries` | unknown[] | 关联词条 |
+| `related_chapters` | unknown[] | 关联章节 |
+| `related_memos` | unknown[] | 关联备忘录 |
+| `continue_requirement_id` | string\|number\|null | 续写要求模板 ID |
+| `is_novice` | boolean | 是否新手模式 |
+| `continue_requirement` | string | 文字要求 |
+| `continue_plot` | string | 续写提示 |
+| `temperature` | number | 温度 |
+| `related_words` | number | 关联字数上限 |
+
+### 12.2 批量章节生成任务
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `createBatchChapterSummary` | `POST /v1/batch/chapter/summary` | `BatchChapterSummaryRequest` | `unknown` |
+| `fetchBatchChapterSummaryRun` | `GET /v1/batch-chapter-summary/run/:id` | `id` | `unknown` |
+| `stopBatchChapterSummary` | `POST /v1/batch-chapter-summary/stop/:id` | `id` | `unknown` |
+| `createBatchChapterTitle` | `POST /v1/batch/chapter/title` | `BatchChapterTitleRequest` | `unknown` |
+
+### 12.3 封面/海报生成
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `createNovelPoster` | `POST /v2/create/poster` | `PosterGenerationRequest` | `unknown` |
+| `fetchNovelPosterStatus` | `GET /v1/create/poster/status` | `task_id` | `unknown` |
+
+### 12.4 AI 对话
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `initAsk` | `POST /v1/init/ask` | `message` | `unknown` |
+| `fetchAskMessages` | `GET /v1/ask/messages` | `context_id` | `AskMessage[]` |
+| `editAskMessage` | `POST /v1/ask/edit-msg` | `context_id`, `id`, `content` | `unknown` |
+| `deleteAskMessage` | `POST /v1/ask/del-msg` | `context_id`, `id` | `unknown` |
+
+---
+
+## 13. 用户额度与商品
+
+### 13.1 用户额度信息
+
+```
+POST /user/info
+```
+
+**前端方法**：`fetchUserQuotaInfo`
+
+**请求体**：默认 `{}`，也可透传后端支持的查询对象。
+
+**响应**：`ApiEnvelope<UserQuotaInfo>`
+
+当前前端保留的核心字段包括：用户资料、剩余字数、套餐月度信息、免费额度、星币明细、工作流并发额度与 ToB 授信字段。
+
+### 13.2 商品列表
+
+```
+GET /v1/product/list
+```
+
+**前端方法**：`fetchProductList`
+
+**响应**：`ApiEnvelope<ProductGroup[]>`
+
+`ProductGroup.list[]` 对应 `ProductItem`，包含 `id`、`name`、`price`、`origin_price`、`days`、`stock`、`icon`、`desc`、`max_relate_words`。
+
+---
+
+## 14. 快捷指令与授权管理
+
+### 14.1 快捷指令列表
+
+```
+GET /v1/shortcuts
+```
+
+**前端方法**：`fetchShortcuts`
+
+**查询参数**：`type`
+
+**响应**：`ApiEnvelope<ShortcutItem[]>`
+
+### 14.2 快捷指令申请
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `fetchShortcutApplications` | `GET /v1/shortcut-application/received` | `page`, `per_page` | `PaginatedResponse<AccessApplicationItem>` |
+| `processShortcutApplication` | `POST /v1/shortcut-application/process` | `id`, `status`, `reply_reason?`, `valid_days?` | `unknown` |
+
+### 14.3 快捷指令收藏用户
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `fetchShortcutCollectedUsers` | `GET /v1/shortcut-collected-users` | `shortcut_id`, `page`, `per_page` | `PaginatedResponse<CollectedUser>` |
+| `fetchShortcutCollectedByUsers` | `GET /v1/shortcut-collected-by-users` | `uids`（逗号拼接） | `CollectedByUserItem[]` |
+
+---
+
+## 15. V1 工作流运行与授权管理
+
+这里记录的是 `API_ENDPOINTS.novel` 下的 V1 工作流接口，用于兼容已移植的小说业务工作流链路；现有工作流市场仍使用第 3-8 节中的 `/workflows/*` 接口。
+
+### 15.1 工作流详情、列表与收藏
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `fetchNovelWorkflowDetail` | `GET /v1/workflow/:id` | `edit?` | `WorkflowDetail` |
+| `fetchNovelWorkflows` | `GET /v1/workflow/list` | 透传查询参数 | `PaginatedResponse<WorkflowDetail>` |
+| `fetchNovelWorkflowFavorites` | `GET /v1/workflow/favorites` | 透传查询参数 | `PaginatedResponse<WorkflowDetail>` |
+
+### 15.2 工作流运行
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `runNovelWorkflow` | `POST /v1/workflow/run` | 透传运行参数 | `unknown` |
+| `fetchNovelWorkflowRunGroups` | `GET /v1/workflow/run/groups` | `page`, `pageSize`, `onlyRunning?` | `PaginatedResponse<WorkflowRunGroup>` |
+| `fetchNovelWorkflowRunGroup` | `GET /v1/workflow/run/group/:id` | `id` | `WorkflowRunGroupDetail` |
+
+### 15.3 工作流授权
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `fetchWorkflowApplications` | `GET /v1/workflow-application/received` | `page`, `per_page` | `PaginatedResponse<AccessApplicationItem>` |
+| `processWorkflowApplication` | `POST /v1/workflow-application/process` | `id`, `status`, `reply_reason?`, `valid_days?` | `unknown` |
+| `fetchWorkflowCollectedUsers` | `GET /v1/workflow-collected-users` | `workflow_id`, `page`, `per_page` | `PaginatedResponse<CollectedUser>` |
+| `fetchWorkflowCollectedByUsers` | `GET /v1/workflow-collected-by-users` | `uids`（逗号拼接） | `CollectedByUserItem<WorkflowDetail>[]` |
+
+### 15.4 V1 案例兼容入口
+
+| 前端方法 | 方法与路径 | 请求/查询 | 响应类型 |
+|----------|------------|-----------|----------|
+| `fetchPublicCaseDetail` | `GET /v1/case-detail` | `id` | `CaseDetail` |
+| `likePublicCase` | `POST /v1/like/case` | `id` | `LikeCaseResponse` |
+
+---
+
+## 16. 鉴权 API
+
+### 16.1 通用约定
+
+鉴权接口基础路径为 `/auth/*`，请求与响应继续遵循第 1 节的通用约定。
+
+需要鉴权的接口必须携带：
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+通用错误码如下：
+
+| HTTP 状态 | `code` 值 |
+|-----------|-----------|
+| 400 | `INVALID_PARAMS` |
+| 401 | `UNAUTHORIZED` |
+| 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND` |
+| 409 | `CONFLICT` |
+| 422 | `VALIDATION_ERROR` |
+| 500+ | `INTERNAL_ERROR` |
+
+### 16.2 注册
+
+```
+POST /auth/register
+```
+
+**请求体**：
+
+```json
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "password": "12345678"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `username` | string | 是 | 3-64 位，仅支持字母、数字、下划线与连字符 |
+| `email` | string | 是 | 合法邮箱，长度不超过 255 位 |
+| `password` | string | 是 | 8-128 位 |
+
+**响应** `ApiEnvelope<AuthSession>`，HTTP 状态码 `201`：
+
+```json
+{
+  "code": "SUCCESS",
+  "message": "",
+  "data": {
+    "user": {
+      "id": 1,
+      "username": "testuser",
+      "email": "test@example.com",
+      "role": "AUTHOR",
+      "status": "ACTIVE",
+      "lastLoginAt": null,
+      "createdAt": "2026-05-09T10:30:00.000Z",
+      "updatedAt": "2026-05-09T10:30:00.000Z"
+    },
+    "tokens": {
+      "accessToken": "eyJhbGci...",
+      "refreshToken": "dGhpc0lz...",
+      "expiresIn": 900
+    }
+  },
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+### 16.3 登录
+
+```
+POST /auth/login
+```
+
+**请求体**：
+
+```json
+{
+  "account": "testuser",
+  "password": "12345678"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `account` | string | 是 | 用户名或邮箱 |
+| `password` | string | 是 | 用户密码 |
+
+**响应** `ApiEnvelope<AuthSession>`，结构同注册接口。
+
+### 16.4 刷新令牌
+
+```
+POST /auth/refresh
+```
+
+**请求体**：
+
+```json
+{
+  "refreshToken": "dGhpc0lz..."
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `refreshToken` | string | 是 | 当前 refresh token |
+
+**响应** `ApiEnvelope<AuthSession>`，返回全新的 `user` 与 `tokens`。
+
+旧 `refreshToken` 在刷新成功后立即失效；若重复使用旧值调用刷新接口，后端会撤销整个 token 族。
+
+### 16.5 登出
+
+```
+POST /auth/logout
+```
+
+需携带 `Authorization`。
+
+**请求体**：
+
+```json
+{
+  "refreshToken": "dGhpc0lz..."
+}
+```
+
+**响应** `ApiEnvelope<boolean>`：
+
+```json
+{
+  "code": "SUCCESS",
+  "message": "",
+  "data": true,
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+### 16.6 当前用户
+
+```
+GET /auth/me
+```
+
+需携带 `Authorization`。
+
+**响应** `ApiEnvelope<AuthUser>`：
+
+```json
+{
+  "code": "SUCCESS",
+  "message": "",
+  "data": {
+    "id": 1,
+    "username": "testuser",
+    "email": "test@example.com",
+    "role": "ADMIN",
+    "status": "ACTIVE",
+    "lastLoginAt": "2026-05-09T10:30:00.000Z",
+    "createdAt": "2026-05-09T10:30:00.000Z",
+    "updatedAt": "2026-05-09T10:30:00.000Z"
+  },
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+### 16.7 鉴权错误示例
+
+无 token 或 token 过期：
+
+```json
+{
+  "code": "UNAUTHORIZED",
+  "message": "未登录",
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+角色不足：
+
+```json
+{
+  "code": "FORBIDDEN",
+  "message": "无权限",
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+参数校验失败：
+
+```json
+{
+  "code": "INVALID_PARAMS",
+  "message": "密码长度需为 8-128 位",
+  "requestId": "a1b2c3d4-0000-4000-8000-000000000000"
+}
+```
+
+---
+
+## 17. 前端类型引用
 
 所有接口对应的 TypeScript 类型定义位于：
 
-- `types/api.ts` — 网文生成请求/响应类型
-- `types/workflow.ts` — 工作流相关全部类型
-- `types/case.ts` — 案例相关全部类型
+- `types/api.ts` — 通用响应信封、错误响应、分页结构、通用 ID、首页生成器基础类型
+- `types/novel.ts` — 小说作品、章节、词条、角色、AI 生成、海报生成、对话消息类型
+- `types/user.ts` — 用户额度、套餐、商品列表类型
+- `types/shortcut.ts` — 快捷指令、收藏用户、授权申请类型
+- `types/workflow.ts` — 工作流市场、V1 工作流详情、运行分组类型
+- `types/case.ts` — 案例列表、详情、点赞类型
 
 ---
 
@@ -637,4 +1097,6 @@ POST /cases/:id/like
 
 | 日期 | 说明 |
 |------|------|
+| 2026-05-09 | 补充鉴权 API 文档、Bearer Token 传递方式、刷新令牌流程与错误示例 |
+| 2026-05-09 | 补充当前 `lib/api/novel.ts` 已移植的小说业务接口，并同步拆分后的类型文件引用 |
 | 2026-03-08 | 初版，包含生成器、工作流、案例全部接口 |

@@ -1,10 +1,10 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { createWorks } from "@/lib/mock/works";
-import { getWorkEditorDocument } from "@/lib/mock/workEditor";
+import { AI_GENERATE_PANEL_CONFIG, getWorkEditorDocument } from "@/lib/mock/workEditor";
 import { EDITOR_UI_TEXT } from "@/lib/config/constants";
 import type { WorkItem } from "@/types/api";
 import type { EditorChapter } from "@/types/workEditor";
@@ -20,15 +20,18 @@ import { EditorTopbar } from "@/components/workEditor/editorTopbar";
 
 const LEFT_PANEL_DEFAULT = 300;
 const RIGHT_PANEL_DEFAULT = 320;
+const SPLIT_CHAPTER_LIST_WIDTH = 240;
+const AI_GENERATE_PANEL_DEFAULT = 568;
 const LEFT_PANEL_MIN = 248;
 const LEFT_PANEL_MAX = 420;
 const RIGHT_PANEL_MIN = 260;
+const SPLIT_PANEL_MIN = 280;
 
 interface EditorPageProps {
   workId: number;
 }
 
-type DragSide = "left" | "right" | null;
+type DragSide = "left" | "right" | "split" | null;
 type SecondarySelectionState = {
   source: "default" | "manual";
   chapterId: number | null;
@@ -45,13 +48,6 @@ function getActiveChapter(
   return chapters.find((chapter) => chapter.id === activeChapterId) ?? null;
 }
 
-function getActiveChapterIndex(
-  chapters: EditorChapter[],
-  activeChapterId: number | null,
-) {
-  return chapters.findIndex((chapter) => chapter.id === activeChapterId);
-}
-
 export function EditorPage({ workId }: EditorPageProps) {
   const document = useMemo(() => getWorkEditorDocument(workId), [workId]);
   const work = useMemo<WorkItem | null>(
@@ -59,11 +55,13 @@ export function EditorPage({ workId }: EditorPageProps) {
     [workId],
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const [chapters, setChapters] = useState<EditorChapter[]>(
     document?.chapters ?? [],
   );
   const [leftWidth, setLeftWidth] = useState(LEFT_PANEL_DEFAULT);
   const [rightWidth, setRightWidth] = useState(RIGHT_PANEL_DEFAULT);
+  const [splitLeftRatio, setSplitLeftRatio] = useState(50);
   const [dragging, setDragging] = useState<DragSide>(null);
   const [activeChapterId, setActiveChapterId] = useState<number | null>(
     document?.chapters[0]?.id ?? null,
@@ -75,6 +73,16 @@ export function EditorPage({ workId }: EditorPageProps) {
       source: "default",
       chapterId: null,
     });
+
+  const [chapterContentCache, setChapterContentCache] = useState<Map<number, object>>(new Map());
+
+  const setChapterContent = useCallback((chapterId: number, content: object) => {
+    setChapterContentCache((prev) => {
+      const next = new Map(prev);
+      next.set(chapterId, content);
+      return next;
+    });
+  }, []);
 
   if (!work || !document) {
     return (
@@ -92,13 +100,7 @@ export function EditorPage({ workId }: EditorPageProps) {
   }
 
   const activeChapter = getActiveChapter(chapters, activeChapterId);
-  const activeChapterIndex = getActiveChapterIndex(chapters, activeChapterId);
-  const defaultSecondaryChapterId =
-    activeChapterIndex >= 0 ? chapters[activeChapterIndex + 1]?.id ?? null : null;
-  const secondaryChapterId =
-    secondarySelection.source === "manual"
-      ? secondarySelection.chapterId
-      : defaultSecondaryChapterId;
+  const secondaryChapterId = secondarySelection.chapterId ?? activeChapterId;
   const secondaryChapter = getActiveChapter(chapters, secondaryChapterId);
 
   const updateChapter = (
@@ -113,10 +115,10 @@ export function EditorPage({ workId }: EditorPageProps) {
   };
 
   const handlePointerDown = (
-    side: "left" | "right",
+    side: "left" | "right" | "split",
     event: ReactPointerEvent<HTMLButtonElement>,
   ) => {
-    const container = containerRef.current;
+    const container = side === "split" ? splitContainerRef.current : containerRef.current;
     if (!container) return;
 
     setDragging(side);
@@ -126,11 +128,19 @@ export function EditorPage({ workId }: EditorPageProps) {
     const startX = event.clientX;
     const startLeftWidth = leftWidth;
     const startRightWidth = rightWidth;
+    const startSplitLeftRatio = splitLeftRatio;
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
       const deltaX = moveEvent.clientX - startX;
       const canvasMinWidth = Math.max(280, Math.round(rect.width * 0.25));
-      if (side === "left") {
+      if (side === "split") {
+        const nextSplitLeftWidth = clamp(
+          (rect.width * startSplitLeftRatio) / 100 + deltaX,
+          SPLIT_PANEL_MIN,
+          rect.width - SPLIT_PANEL_MIN,
+        );
+        setSplitLeftRatio((nextSplitLeftWidth / rect.width) * 100);
+      } else if (side === "left") {
         const nextLeftWidth = clamp(
           startLeftWidth + deltaX,
           LEFT_PANEL_MIN,
@@ -162,11 +172,20 @@ export function EditorPage({ workId }: EditorPageProps) {
       <EditorTopbar
         saveTime={document.saveTime}
         toolbarActions={document.toolbarActions}
+        onToolbarAction={(actionId) => {
+          if (actionId === "aiWrite") {
+            setRightPanelMode((currentMode) => {
+              if (currentMode === "aiWrite") return null;
+              setRightWidth(AI_GENERATE_PANEL_DEFAULT);
+              return "aiWrite";
+            });
+          }
+        }}
       />
 
       <div
         ref={containerRef}
-        className="flex min-h-0 flex-1 gap-0 px-1 pb-1 pt-1"
+        className="flex min-h-0 flex-1 gap-0 pl-1 pr-0 pb-1 pt-1"
       >
         <div className="min-h-0 shrink-0" style={{ width: leftWidth }}>
           <EditorLeftPanel
@@ -177,10 +196,6 @@ export function EditorPage({ workId }: EditorPageProps) {
             activeChapterId={activeChapterId}
             onSelectChapter={(chapterId) => {
               setActiveChapterId(chapterId);
-              setSecondarySelection({
-                source: "default",
-                chapterId: null,
-              });
             }}
           />
         </div>
@@ -193,50 +208,81 @@ export function EditorPage({ workId }: EditorPageProps) {
 
         <div className="min-w-0 flex-1 pl-1">
           {rightPanelMode === "split" ? (
-            <div className="grid h-full min-h-0 grid-cols-1 gap-1 xl:grid-cols-2">
-              <EditorCanvas
-                chapter={activeChapter}
-                layout="split"
-                onTitleChange={(value) => {
-                  if (!activeChapter) return;
-                  updateChapter(activeChapter.id, (chapter) => ({
-                    ...chapter,
-                    title: value,
-                  }));
-                }}
-                onContentCountChange={(count) => {
-                  if (!activeChapter) return;
-                  updateChapter(activeChapter.id, (chapter) => ({
-                    ...chapter,
-                    words: count,
-                  }));
-                }}
+            <div ref={splitContainerRef} className="flex h-full min-h-0 gap-0">
+              <div
+                className="min-h-0 min-w-0 shrink-0"
+                style={{ width: `${splitLeftRatio}%` }}
+              >
+                <EditorCanvas
+                  chapter={activeChapter}
+                  layout="split"
+                  syncContent={
+                    activeChapter
+                      ? chapterContentCache.get(activeChapter.id) ?? null
+                      : null
+                  }
+                  onContentChange={(content) => {
+                    if (!activeChapter) return;
+                    setChapterContent(activeChapter.id, content);
+                  }}
+                  onTitleChange={(value) => {
+                    if (!activeChapter) return;
+                    updateChapter(activeChapter.id, (chapter) => ({
+                      ...chapter,
+                      title: value,
+                    }));
+                  }}
+                  onContentCountChange={(count) => {
+                    if (!activeChapter) return;
+                    updateChapter(activeChapter.id, (chapter) => ({
+                      ...chapter,
+                      words: count,
+                    }));
+                  }}
+                />
+              </div>
+
+              <EditorResizeHandle
+                side="split"
+                dragging={dragging === "split"}
+                onPointerDown={handlePointerDown}
               />
 
-              <EditorSecondaryPanel
-                chapters={chapters}
-                activeChapterId={activeChapterId}
-                selectedChapterId={secondaryChapterId}
-                secondaryChapter={secondaryChapter}
-                onSelectionChange={(chapterId) => {
-                  setSecondarySelection({
-                    source: "manual",
-                    chapterId,
-                  });
-                }}
-                onTitleChange={(chapterId, value) => {
-                  updateChapter(chapterId, (chapter) => ({
-                    ...chapter,
-                    title: value,
-                  }));
-                }}
-                onContentCountChange={(chapterId, count) => {
-                  updateChapter(chapterId, (chapter) => ({
-                    ...chapter,
-                    words: count,
-                  }));
-                }}
-              />
+              <div className="min-h-0 min-w-0 flex-1 pl-1">
+                <EditorSecondaryPanel
+                  chapters={chapters}
+                  activeChapterId={activeChapterId}
+                  selectedChapterId={secondaryChapterId}
+                  secondaryChapter={secondaryChapter}
+                  syncContent={
+                    secondaryChapter
+                      ? chapterContentCache.get(secondaryChapter.id) ?? null
+                      : null
+                  }
+                  onContentChange={(content) => {
+                    if (!secondaryChapter) return;
+                    setChapterContent(secondaryChapter.id, content);
+                  }}
+                  onSelectionChange={(chapterId) => {
+                    setSecondarySelection({
+                      source: "manual",
+                      chapterId,
+                    });
+                  }}
+                  onTitleChange={(chapterId, value) => {
+                    updateChapter(chapterId, (chapter) => ({
+                      ...chapter,
+                      title: value,
+                    }));
+                  }}
+                  onContentCountChange={(chapterId, count) => {
+                    updateChapter(chapterId, (chapter) => ({
+                      ...chapter,
+                      words: count,
+                    }));
+                  }}
+                />
+              </div>
             </div>
           ) : (
             <EditorCanvas
@@ -259,17 +305,27 @@ export function EditorPage({ workId }: EditorPageProps) {
           )}
         </div>
 
-        <EditorResizeHandle
-          side="right"
-          dragging={dragging === "right"}
-          onPointerDown={handlePointerDown}
-        />
+        {rightPanelMode !== "split" ? (
+          <EditorResizeHandle
+            side="right"
+            dragging={dragging === "right"}
+            onPointerDown={handlePointerDown}
+          />
+        ) : null}
 
         <div
-          className="hidden min-h-0 shrink-0 pl-1 md:block"
-          style={{ width: rightPanelMode ? rightWidth : 72 }}
+          className="hidden min-h-0 shrink-0 md:block"
+          style={{
+            width:
+              rightPanelMode === "split"
+                ? SPLIT_CHAPTER_LIST_WIDTH
+                : rightPanelMode
+                  ? rightWidth
+                  : 56,
+          }}
         >
           <EditorRightPanel
+            aiPanelConfig={AI_GENERATE_PANEL_CONFIG}
             meta={document.meta}
             insights={document.insights}
             chapters={chapters}
@@ -277,7 +333,12 @@ export function EditorPage({ workId }: EditorPageProps) {
               rightPanelMode === "split" ? secondaryChapterId : activeChapterId
             }
             activeMode={rightPanelMode}
-            onModeChange={setRightPanelMode}
+            onModeChange={(mode) => {
+              setRightPanelMode(mode);
+              if (mode === "split") {
+                setSecondarySelection({ source: "default", chapterId: activeChapterId });
+              }
+            }}
             onSelectChapter={(chapterId) => {
               if (rightPanelMode === "split") {
                 setSecondarySelection({

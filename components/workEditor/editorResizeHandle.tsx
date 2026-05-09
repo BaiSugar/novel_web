@@ -5,9 +5,9 @@ import type { PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 
 interface EditorResizeHandleProps {
-  side: "left" | "right";
+  side: "left" | "right" | "split";
   dragging: boolean;
-  onPointerDown: (side: "left" | "right", event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerDown: (side: "left" | "right" | "split", event: PointerEvent<HTMLButtonElement>) => void;
 }
 
 export function EditorResizeHandle({

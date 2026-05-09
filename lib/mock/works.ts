@@ -8,7 +8,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 1,
       title: "阵纹纪元",
-      author: "星月作者",
+      author: "灵感作者",
       status: "连载中",
       statusType: "serial",
       chapters: 42,
@@ -19,7 +19,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 2,
       title: "都市推演手",
-      author: "星月作者",
+      author: "灵感作者",
       status: "已完结",
       statusType: "completed",
       chapters: 88,
@@ -30,7 +30,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 3,
       title: "旧火重燃",
-      author: "星月作者",
+      author: "灵感作者",
       status: "大纲中",
       statusType: "draft",
       chapters: 0,
@@ -41,7 +41,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 4,
       title: "星海遗民",
-      author: "星月作者",
+      author: "灵感作者",
       status: "连载中",
       statusType: "serial",
       chapters: 25,
@@ -52,7 +52,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 5,
       title: "剑道问心",
-      author: "星月作者",
+      author: "灵感作者",
       status: "连载中",
       statusType: "serial",
       chapters: 56,
@@ -63,7 +63,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 6,
       title: "深海猎手",
-      author: "星月作者",
+      author: "灵感作者",
       status: "大纲中",
       statusType: "draft",
       chapters: 0,
@@ -74,7 +74,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 7,
       title: "灵墟守夜人",
-      author: "星月作者",
+      author: "灵感作者",
       status: "连载中",
       statusType: "serial",
       chapters: 33,
@@ -85,7 +85,7 @@ export function createWorks(): WorkItem[] {
     {
       id: 8,
       title: "赛博无常",
-      author: "星月作者",
+      author: "灵感作者",
       status: "已完结",
       statusType: "completed",
       chapters: 64,

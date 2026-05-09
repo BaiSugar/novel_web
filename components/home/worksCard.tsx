@@ -28,7 +28,7 @@ export function WorksCard({ work }: WorksCardProps) {
           </div>
           {/* Logo 水印 */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-bold leading-tight text-[#f59e0b]/70 dark:text-[#f59e0b]/50">
-            星月<br />写作
+            灵感<br />写作
           </div>
         </div>
 

@@ -1,4 +1,66 @@
-import type { WorkEditorDocument } from "@/types/workEditor";
+import type { AiGeneratePanelConfig, WorkEditorDocument } from "@/types/workEditor";
+
+export const AI_GENERATE_PANEL_CONFIG: AiGeneratePanelConfig = {
+  title: "AI写作(一般用于章节正文写作)",
+  tutorialLabel: "新手教程",
+  advancedLabel: "高级功能",
+  advancedDescription:
+    "通过提供角色、词条、关联知识等元数据，能够有效提高 AI 创作内容的质量和相关性",
+  modelLabel: "AI模型",
+  modelOptions: [
+    { id: "free", label: "氛围版" },
+    { id: "classic", label: "细腻版" },
+    { id: "stable", label: "稳健版" },
+  ],
+  plotLabel: "本章剧情",
+  plotShortcutHint: "按 Alt+K/Command+K 或",
+  quickInputLabel: "点这里",
+  plotPlaceholder: "在这里输入你的剧情片段或者细纲",
+  plotRequiredMessage: "请输入本章剧情",
+  plotCharacterCountLabel: "写作风格（AI只认识出名的大神，如果不出名可以具体描写风格）",
+  sectionDescription: "使用方法：",
+  sections: [
+    {
+      id: "plot",
+      title: "本章剧情",
+      modeLabels: {
+        quick: "快捷选项",
+        custom: "自定义",
+        more: "更多",
+      },
+      templates: [
+        {
+          id: "fanqieFrame",
+          label: "【🌙】祛AI味，番茄剧情框架，减少描述（十三月）",
+          description: "推荐使用细腻版，温度0.8",
+          usage: "推荐使用细腻版，温度0.8",
+          detailLabel: "查看介绍",
+        },
+      ],
+    },
+    {
+      id: "requirement",
+      title: "写作要求",
+      modeLabels: {
+        quick: "快捷选项",
+        custom: "自定义",
+        more: "更多",
+      },
+      templates: [
+        {
+          id: "oneClickText",
+          label: "【🌙一键成文】情节连贯，适合续写（十三月）",
+          description: "必须搭配一整套才是完整的提示词，推荐使用细腻版，温度0.8",
+          usage: "必须搭配一整套才是完整的提示词，推荐使用细腻版，温度0.8",
+          detailLabel: "查看介绍",
+        },
+      ],
+    },
+  ],
+  disclaimer: "以上内容均由AI生成,仅供参考和借鉴",
+  generateLabel: "生成",
+  maxPlotLength: 3000,
+} as const;
 
 export const WORK_EDITOR_DOCUMENTS: WorkEditorDocument[] = [
   {
@@ -42,7 +104,7 @@ export const WORK_EDITOR_DOCUMENTS: WorkEditorDocument[] = [
         words: 73,
         createdAt: "2025-08-04 22:58:10",
         isBookmarked: true,
-         content: ["“师弟，别怪我。”", "“你的纯阳道体，是师姐踏入帝境最好的，也是唯一的祭品。”"],
+         content: ["“第二章师弟，别怪我。”", "“你的纯阳道体，是师姐踏入帝境最好的，也是唯一的祭品。”"],
       },
     ],
     insights: [

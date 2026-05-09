@@ -29,7 +29,7 @@ export function WelcomeModal({ open, onOpenChange, onStart, onTutorial }: Welcom
           </div>
 
           <DialogHeader className="text-center">
-            <DialogTitle className="text-2xl">欢迎来到星月写作</DialogTitle>
+            <DialogTitle className="text-2xl">欢迎来到灵感写作</DialogTitle>
             <p className="mt-2 text-sm text-muted-foreground">从灵感到章节，让 AI 帮你更快进入创作状态。</p>
           </DialogHeader>
         </div>

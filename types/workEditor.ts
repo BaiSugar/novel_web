@@ -3,6 +3,50 @@ export interface EditorToolbarAction {
   label: string;
 }
 
+export interface AiGenerateOption {
+  id: string;
+  label: string;
+}
+
+export interface AiGenerateTemplate {
+  id: string;
+  label: string;
+  description: string;
+  usage: string;
+  detailLabel: string;
+}
+
+export interface AiGenerateSection {
+  id: "plot" | "requirement";
+  title: string;
+  modeLabels: {
+    quick: string;
+    custom: string;
+    more: string;
+  };
+  templates: AiGenerateTemplate[];
+}
+
+export interface AiGeneratePanelConfig {
+  title: string;
+  tutorialLabel: string;
+  advancedLabel: string;
+  advancedDescription: string;
+  modelLabel: string;
+  modelOptions: AiGenerateOption[];
+  plotLabel: string;
+  plotShortcutHint: string;
+  quickInputLabel: string;
+  plotPlaceholder: string;
+  plotRequiredMessage: string;
+  plotCharacterCountLabel: string;
+  sectionDescription: string;
+  sections: AiGenerateSection[];
+  disclaimer: string;
+  generateLabel: string;
+  maxPlotLength: number;
+}
+
 export interface EditorQuickAction {
   id: string;
   label: string;

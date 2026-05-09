@@ -147,3 +147,34 @@ export interface FavoriteToggleResponse {
   is_favorited: boolean;
   message: string;
 }
+
+export interface WorkflowRunGroup {
+  id: string | number;
+  workflow_id: string | number;
+  batch_count: number;
+  total_runs: number;
+  pending_runs?: number;
+  running_runs?: number;
+  completed_runs?: number;
+  failed_runs?: number;
+  status_text: string;
+  created_at?: string;
+  workflow?: Pick<WorkflowDetail, "name">;
+}
+
+export interface WorkflowRunGroupDetail {
+  group_id: string | number;
+  workflow_id: string | number;
+  workflow_name: string;
+  batch_count: number;
+  total_runs: number;
+  status_text: string;
+  runs: Array<{
+    run_id: string | number;
+    status: string | number;
+    status_text: string;
+    created_at?: string;
+    updated_at?: string;
+    error_message?: string | null;
+  }>;
+}

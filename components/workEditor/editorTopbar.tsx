@@ -20,9 +20,14 @@ import type { EditorToolbarAction } from "@/types/workEditor";
 interface EditorTopbarProps {
   saveTime: string;
   toolbarActions: EditorToolbarAction[];
+  onToolbarAction?: (actionId: string) => void;
 }
 
-export function EditorTopbar({ saveTime, toolbarActions }: EditorTopbarProps) {
+export function EditorTopbar({
+  saveTime,
+  toolbarActions,
+  onToolbarAction,
+}: EditorTopbarProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -30,6 +35,11 @@ export function EditorTopbar({ saveTime, toolbarActions }: EditorTopbarProps) {
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const container = scrollRef.current;
     if (!container) return;
+
+    const target = event.target as HTMLElement;
+    if (target.closest("button,a,input,textarea,select,[role='button']")) {
+      return;
+    }
 
     event.preventDefault();
     dragStateRef.current = {
@@ -116,8 +126,10 @@ export function EditorTopbar({ saveTime, toolbarActions }: EditorTopbarProps) {
             {toolbarActions.map((action) => (
               <Button
                 key={action.id}
+                type="button"
                 variant="outline"
                 size="sm"
+                onClick={() => onToolbarAction?.(action.id)}
                 className="shrink-0 rounded-full border-[#f7b955] bg-white/95 px-4 text-[#f59e0b] shadow-sm hover:bg-[#fff7e7] dark:border-[#f7b955]/70 dark:bg-card/90 dark:text-[#f7b955] dark:hover:bg-[#f59e0b]/10"
               >
                 {action.label}

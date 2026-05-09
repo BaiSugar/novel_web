@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -43,6 +43,14 @@ function createEditorDocument(content: string[]) {
   };
 }
 
+function editorContentEqual(a: unknown, b: unknown) {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 interface EditorCanvasProps {
   chapter: EditorChapter | null;
   onTitleChange: (value: string) => void;
@@ -52,6 +60,8 @@ interface EditorCanvasProps {
   emptyStateTitle?: string;
   emptyStateDescription?: string;
   emptyStateActionLabel?: string;
+  syncContent?: object | null;
+  onContentChange?: (content: object) => void;
 }
 
 function ChapterTitleBar({
@@ -97,11 +107,14 @@ export function EditorCanvas({
   emptyStateTitle,
   emptyStateDescription,
   emptyStateActionLabel,
+  syncContent,
+  onContentChange,
 }: EditorCanvasProps) {
   const editorDocument = useMemo(() => createEditorDocument(chapter?.content ?? []), [chapter?.content]);
   const [contentCount, setContentCount] = useState(chapter ? countContentWords(chapter.content) : 0);
   const [selectionCount, setSelectionCount] = useState(0);
   const isSplitLayout = layout === "split";
+  const internalChangeRef = useRef(false);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -127,6 +140,8 @@ export function EditorCanvas({
       const count = currentEditor.getText().replace(/\s/g, "").length;
       setContentCount(count);
       onContentCountChange(count);
+      internalChangeRef.current = true;
+      onContentChange?.(currentEditor.getJSON());
     },
     onSelectionUpdate: ({ editor: currentEditor }) => {
       setSelectionCount(
@@ -141,6 +156,18 @@ export function EditorCanvas({
     if (!editor) return;
     editor.commands.setContent(editorDocument);
   }, [chapter?.id, editor, editorDocument]);
+
+  useEffect(() => {
+    if (!editor || !syncContent) return;
+    if (internalChangeRef.current) {
+      internalChangeRef.current = false;
+      return;
+    }
+    const currentContent = editor.getJSON();
+    if (!editorContentEqual(currentContent, syncContent)) {
+      editor.commands.setContent(syncContent);
+    }
+  }, [syncContent, editor]);
 
   const handleToolbarAction = async (actionId: EditorToolbarActionId) => {
     if (!editor) return;

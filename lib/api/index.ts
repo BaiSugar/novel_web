@@ -1,8 +1,16 @@
-export { checkApiHealth, generateNovel } from "./novel";
+export * from "./novel";
 export { ApiClientError, requestApi } from "./client";
 export * from "./workflow";
 export * from "./case";
-export { isLoggedIn, login, logout } from "./auth";
+export {
+  fetchCurrentUser,
+  isLoggedIn,
+  login,
+  logout,
+  refreshAuthSession,
+  register,
+} from "./auth";
+export { clearAuthTokens, getAccessToken, getRefreshToken, storeAuthTokens } from "./authTokenStore";
 export {
   type SharedWorkflow,
   type MyWorkflow,
