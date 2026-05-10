@@ -1,3 +1,5 @@
+export type EditorSaveStatus = "idle" | "saving" | "saved" | "failed";
+
 export interface EditorToolbarAction {
   id: string;
   label: string;
@@ -57,6 +59,7 @@ export interface EditorChapter {
   id: number;
   title: string;
   words: number;
+  order: number;
   createdAt: string;
   content: string[];
   isBookmarked?: boolean;

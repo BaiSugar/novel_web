@@ -380,3 +380,9 @@ export function likePublicCase(id: ApiPrimitiveId) {
     body: { id },
   });
 }
+
+export function fetchChapterOutline(chapterId: number) {
+  return requestApi<{ content: string[] }>(novel.chapterOutline(chapterId), {
+    method: "POST",
+  });
+}

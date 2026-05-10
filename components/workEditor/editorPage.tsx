@@ -3,11 +3,12 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchNovelBookInfo, fetchNovelChapters, createNovelChapter } from "@/lib/api/novel";
+import { fetchNovelBookInfo, fetchNovelChapters, createNovelChapter, fetchChapterOutline, updateNovelChapterContent } from "@/lib/api/novel";
 import { AI_GENERATE_PANEL_CONFIG } from "@/lib/mock/workEditor";
-import { EDITOR_UI_TEXT } from "@/lib/config/constants";
+import { EDITOR_AUTOSAVE, EDITOR_UI_TEXT } from "@/lib/config/constants";
+import { countTextWords, serializeEditorContent } from "@/lib/utils";
 import type { Book, Chapter } from "@/types/api";
-import type { EditorChapter, EditorInfoItem, EditorInsightSection, EditorQuickAction, EditorToolbarAction, WorkEditorDocument } from "@/types/workEditor";
+import type { EditorChapter, EditorInfoItem, EditorInsightSection, EditorQuickAction, EditorSaveStatus, EditorToolbarAction, WorkEditorDocument } from "@/types/workEditor";
 import { EditorCanvas } from "@/components/workEditor/editorCanvas";
 import { EditorLeftPanel } from "@/components/workEditor/editorLeftPanel";
 import { EditorResizeHandle } from "@/components/workEditor/editorResizeHandle";
@@ -68,6 +69,7 @@ function mapChapter(apiChapter: Chapter): EditorChapter {
     id: apiChapter.id,
     title: apiChapter.title,
     words: apiChapter.wordCount,
+    order: apiChapter.order,
     createdAt: apiChapter.createdAt,
     content: apiChapter.content ? [apiChapter.content] : [],
     isBookmarked: false,
@@ -106,7 +108,10 @@ function buildEditorDocument(book: Book, chapters: Chapter[]): WorkEditorDocumen
     chapterLabel: "",
     chapterTools: EDITOR_CHAPTER_TOOLS,
     toolbarActions: EDITOR_TOOLBAR_ACTIONS,
-    chapters: chapters.map(mapChapter),
+    chapters: chapters
+      .slice()
+      .sort((a, b) => b.order - a.order)
+      .map(mapChapter),
     insights: buildDefaultInsights(),
     meta: buildMeta(book, chapters.length),
   };
@@ -152,9 +157,9 @@ export function EditorPage({ workId }: EditorPageProps) {
       chapterId: null,
     });
 
-  const [chapterContentCache, setChapterContentCache] = useState<Map<number, object>>(new Map());
+  const [chapterContentCache, setChapterContentCache] = useState<Map<number, string[]>>(new Map());
 
-  const setChapterContent = useCallback((chapterId: number, content: object) => {
+  const setChapterContent = useCallback((chapterId: number, content: string[]) => {
     setChapterContentCache((prev) => {
       const next = new Map(prev);
       next.set(chapterId, content);
@@ -167,12 +172,36 @@ export function EditorPage({ workId }: EditorPageProps) {
     try {
       const resp = await createNovelChapter({ bookId: workId, title });
       const newChapter = mapChapter(resp.data);
-      setChapters((prev) => [...prev, newChapter]);
+      setChapters((prev) =>
+        [...prev, newChapter].sort((a, b) => b.order - a.order),
+      );
       setActiveChapterId(newChapter.id);
     } catch {
       // TODO: 接入 toast 提示
     }
   }, [workId, chapters.length]);
+
+  const handleChapterAction = useCallback(async (chapterId: number, actionId: string) => {
+    if (actionId !== "summary") return;
+    try {
+      const resp = await fetchChapterOutline(chapterId);
+      const outlineContent = resp.data.content ?? [];
+      const sourceChapter = chapters.find((c) => c.id === chapterId);
+      const aiChapter: EditorChapter = {
+        id: -chapterId,
+        title: `AI大纲 - ${sourceChapter?.title ?? `第${chapterId}章`}`,
+        words: outlineContent.join("").replace(/\s/g, "").length,
+        order: 0,
+        createdAt: new Date().toISOString(),
+        content: outlineContent,
+      };
+      setChapters((prev) => [...prev.filter((c) => c.id > 0), aiChapter]);
+      setRightPanelMode("split");
+      setSecondarySelection({ source: "manual", chapterId: -chapterId });
+    } catch {
+      // TODO: 接入 toast 提示
+    }
+  }, [workId, chapters]);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,6 +236,19 @@ export function EditorPage({ workId }: EditorPageProps) {
       cancelled = true;
     };
   }, [workId]);
+
+  // 章节数变更时同步更新 document.meta
+  useEffect(() => {
+    setDocument((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        meta: prev.meta.map((item) =>
+          item.id === "chapterCount" ? { ...item, value: String(chapters.length) } : item,
+        ),
+      };
+    });
+  }, [chapters.length]);
 
   if (isLoading) {
     return (
@@ -321,6 +363,7 @@ export function EditorPage({ workId }: EditorPageProps) {
       >
         <div className="min-h-0 shrink-0" style={{ width: leftWidth }}>
           <EditorLeftPanel
+            bookTitle={document.title}
             genre={document.genre}
             chapterCount={chapters.length}
             chapterTools={document.chapterTools}
@@ -330,6 +373,7 @@ export function EditorPage({ workId }: EditorPageProps) {
               setActiveChapterId(chapterId);
             }}
             onCreateChapter={handleCreateChapter}
+            onChapterAction={handleChapterAction}
           />
         </div>
 
@@ -434,6 +478,7 @@ export function EditorPage({ workId }: EditorPageProps) {
                   words: count,
                 }));
               }}
+              onCanvasClick={() => setActiveChapterId(null)}
             />
           )}
         </div>

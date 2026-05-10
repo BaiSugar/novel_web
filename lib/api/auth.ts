@@ -132,7 +132,6 @@ export async function refreshAuthSession(refreshToken = getRefreshToken()) {
     method: "POST",
     body: { refreshToken },
     auth: false,
-    skipAuthRefresh: true,
   });
 
   return persistSession(response.data);
@@ -151,7 +150,6 @@ export async function logout(refreshToken = getRefreshToken()): Promise<void> {
       await requestApi<boolean>(API_ENDPOINTS.auth.logout, {
         method: "POST",
         body,
-        skipAuthRefresh: true,
       });
     }
   } finally {

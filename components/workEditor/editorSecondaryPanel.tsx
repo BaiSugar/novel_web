@@ -24,8 +24,8 @@ interface EditorSecondaryPanelProps {
   onSelectionChange: (chapterId: number | null) => void;
   onTitleChange: (chapterId: number, value: string) => void;
   onContentCountChange: (chapterId: number, count: number) => void;
-  syncContent?: object | null;
-  onContentChange?: (content: object) => void;
+  syncContent?: string[] | null;
+  onContentChange?: (content: string[]) => void;
 }
 
 export function EditorSecondaryPanel({

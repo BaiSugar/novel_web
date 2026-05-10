@@ -1,8 +1,8 @@
 import { appConfig } from "@/lib/config/env";
-import { API_CONTENT_TYPE, API_ENDPOINTS, API_ERROR_MESSAGES } from "@/lib/config/constants";
-import type { ApiEnvelope, ApiErrorBody, AuthSession } from "@/types/api";
+import { API_CONTENT_TYPE, API_ERROR_MESSAGES } from "@/lib/config/constants";
+import type { ApiEnvelope, ApiErrorBody } from "@/types/api";
 
-import { clearAuthTokens, getAccessToken, getRefreshToken, isTokenExpiring, storeAuthTokens } from "./authTokenStore";
+import { clearAuthTokens, getAccessToken } from "./authTokenStore";
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -20,7 +20,6 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   timeoutMs?: number;
   auth?: boolean;
-  skipAuthRefresh?: boolean;
 }
 
 function resolveApiUrl(path: string) {
@@ -48,8 +47,7 @@ async function parseJsonSafely(response: Response) {
 async function sendRequest<T>(path: string, options: RequestOptions = {}) {
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), options.timeoutMs ?? appConfig.apiTimeoutMs);
-  const { auth = true, body, headers, skipAuthRefresh: _skipAuthRefresh, timeoutMs: _timeoutMs, ...requestOptions } = options;
-  void _skipAuthRefresh;
+  const { auth = true, body, headers, timeoutMs: _timeoutMs, ...requestOptions } = options;
   void _timeoutMs;
   const accessToken = auth ? getAccessToken() : null;
 
@@ -87,89 +85,27 @@ async function sendRequest<T>(path: string, options: RequestOptions = {}) {
   }
 }
 
-let refreshPromise: Promise<AuthSession | null> | null = null;
-
-async function refreshTokens() {
-  const refreshToken = getRefreshToken();
-
-  if (!refreshToken) {
-    return null;
+function redirectToLogin() {
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.href = "/login";
   }
-
-  // 防止并发重复刷新
-  if (refreshPromise) {
-    return refreshPromise;
-  }
-
-  refreshPromise = (async () => {
-    try {
-      const response = await sendRequest<AuthSession>(API_ENDPOINTS.auth.refresh, {
-        method: "POST",
-        body: { refreshToken },
-        auth: false,
-        skipAuthRefresh: true,
-      });
-
-      storeAuthTokens(response.data.tokens);
-      return response.data;
-    } catch {
-      clearAuthTokens();
-      return null;
-    } finally {
-      refreshPromise = null;
-    }
-  })();
-
-  return refreshPromise;
 }
 
 export async function requestApi<T>(path: string, options: RequestOptions = {}) {
-  // 预刷新：发业务请求前先检查 token 是否即将过期，过期则先刷新再发请求
-  if (
-    options.auth !== false &&
-    options.skipAuthRefresh !== true &&
-    getAccessToken() &&
-    isTokenExpiring()
-  ) {
-    await refreshTokens();
-    // 刷新失败不阻断，由下方被动刷新兜底
-  }
-
   try {
     return await sendRequest<T>(path, options);
   } catch (error) {
-    const shouldRefresh =
+    const isUnauthorized =
       error instanceof ApiClientError &&
       error.status === 401 &&
-      options.auth !== false &&
-      options.skipAuthRefresh !== true;
+      options.auth !== false;
 
-    if (!shouldRefresh) {
+    if (!isUnauthorized) {
       throw error;
     }
 
-    // 如果原请求就没有 access token，说明用户未登录，无需尝试 refresh
-    if (!getAccessToken()) {
-      clearAuthTokens();
-      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-        window.location.href = "/login";
-      }
-      throw error;
-    }
-
-    const refreshedSession = await refreshTokens();
-
-    if (!refreshedSession) {
-      clearAuthTokens();
-      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-        window.location.href = "/login";
-      }
-      throw error;
-    }
-
-    return sendRequest<T>(path, {
-      ...options,
-      skipAuthRefresh: true,
-    });
+    clearAuthTokens();
+    redirectToLogin();
+    throw error;
   }
 }

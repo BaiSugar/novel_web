@@ -20,6 +20,7 @@ const ICON_MAP = {
 const CHAPTER_TOOL_TOOLTIPS = ["", "新建分卷", "切换排序", ""] as const;
 
 interface EditorLeftPanelProps {
+  bookTitle: string;
   genre: string;
   chapterCount: number;
   chapterTools: EditorQuickAction[];
@@ -27,9 +28,11 @@ interface EditorLeftPanelProps {
   activeChapterId: number | null;
   onSelectChapter: (chapterId: number) => void;
   onCreateChapter?: () => void;
+  onChapterAction?: (chapterId: number, actionId: string) => void;
 }
 
 export function EditorLeftPanel({
+  bookTitle,
   genre,
   chapterCount,
   chapterTools,
@@ -37,12 +40,18 @@ export function EditorLeftPanel({
   activeChapterId,
   onSelectChapter,
   onCreateChapter,
+  onChapterAction,
 }: EditorLeftPanelProps) {
   return (
     <aside className="flex h-full flex-col overflow-hidden rounded-[24px] border border-[#e7edf5] bg-white/96 shadow-[0_10px_24px_rgba(188,201,220,0.14)] dark:border-white/10 dark:bg-card/95 dark:shadow-none">
-      <div className="flex items-center justify-center gap-2 border-b border-[#edf2f7] px-4 py-3 dark:border-white/10">
-        <span className="rounded-full bg-[#dbeafe] px-2 py-0.5 text-xs font-medium text-[#4f7fe8]">{genre}</span>
-        <span className="text-lg font-semibold text-[#475569] dark:text-foreground">{chapterCount}</span>
+      <div className="flex items-center gap-2 border-b border-[#edf2f7] px-4 py-3 dark:border-white/10">
+        <span className="shrink-0 rounded-full bg-[#dbeafe] px-2 py-0.5 text-xs font-medium text-[#4f7fe8]">{genre}</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold text-[#1f2937] dark:text-foreground">{bookTitle}</span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{bookTitle}</TooltipContent>
+        </Tooltip>
       </div>
 
       <div className="flex border-b border-[#edf2f7] px-2 py-1.5 dark:border-white/10">
@@ -91,7 +100,7 @@ export function EditorLeftPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {chapters.length > 0 ? (
-          <div className="space-y-3 p-3">
+          <div className="space-y-1.5 p-3">
             {chapters.map((chapter) => {
               const active = chapter.id === activeChapterId;
               return (
@@ -100,6 +109,7 @@ export function EditorLeftPanel({
                   chapter={chapter}
                   active={active}
                   onSelect={() => onSelectChapter(chapter.id)}
+                  onAction={(actionId) => onChapterAction?.(chapter.id, actionId)}
                 />
               );
             })}

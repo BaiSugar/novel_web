@@ -42,6 +42,7 @@ export const API_ENDPOINTS = {
     // 章节管理（RESTful /v1/novel/chapters）
     chapters: (bookId: number) => `/v1/novel/books/${bookId}/chapters`,
     chapterDetail: (id: number) => `/v1/novel/chapters/${id}`,
+    chapterOutline: (id: number) => `/v1/novel/chapters/${id}/outline`,
     createChapter: (bookId: number) => `/v1/novel/books/${bookId}/chapters`,
     updateChapter: (id: number) => `/v1/novel/chapters/${id}`,
     deleteChapter: (id: number) => `/v1/novel/chapters/${id}`,
@@ -191,3 +192,24 @@ export const EDITOR_UI_TEXT = {
   workNotFoundTitle: "没有找到对应作品",
   workNotFoundDescription: "请返回作品区重新选择要进入的作品。",
 } as const;
+
+export const EDITOR_AUTOSAVE = {
+  delayMs: 100,
+} as const;
+
+export const EDITOR_SAVE_STATUS_TEXT = {
+  idle: "",
+  saving: "保存中",
+  saved: "已保存",
+  failed: "保存失败，继续编辑后重试",
+} as const;
+
+export const EDITOR_LAYOUT = {
+  titleFontSizePx: 26,
+  titleLineHeightPx: 28,
+  contentFontSizePx: 20,
+  contentLineHeight: 1.45,
+  paragraphSpacingPx: 0,
+} as const;
+
+export type EditorLayoutSettings = typeof EDITOR_LAYOUT;

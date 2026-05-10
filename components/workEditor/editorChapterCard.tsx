@@ -12,11 +12,25 @@ const CHAPTER_CARD_ACTIONS = [
   { id: "more", label: "...", className: "bg-[#eef2f7] text-[#94a3b8] hover:bg-[#e2e8f0]" },
 ] as const;
 
+function formatChapterCreatedAt(value: string): string {
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return value;
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+
 interface EditorChapterCardProps {
   chapter: EditorChapter;
   active: boolean;
   onSelect: () => void;
   hideActions?: boolean;
+  onAction?: (actionId: string) => void;
 }
 
 export function EditorChapterCard({
@@ -24,6 +38,7 @@ export function EditorChapterCard({
   active,
   onSelect,
   hideActions = false,
+  onAction,
 }: EditorChapterCardProps) {
   return (
     <div
@@ -37,7 +52,7 @@ export function EditorChapterCard({
         }
       }}
       className={cn(
-        "relative w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-all duration-200 hover:bg-[#f8fbff] dark:hover:bg-white/[0.03]",
+        "relative w-full rounded-xl border border-transparent px-3 py-2.5 text-left transition-all duration-200 hover:bg-[#e4edfb] dark:hover:bg-white/[0.06]",
         active && "border-[#d9e4ff] bg-[#fbfdff]",
       )}
     >
@@ -48,11 +63,13 @@ export function EditorChapterCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[15px] font-semibold text-[#1f2937] dark:text-foreground">{chapter.title}</p>
-          <p className="mt-1 text-xs text-[#7b8794] dark:text-muted-foreground">创建于{chapter.createdAt}</p>
+          {active && !hideActions ? (
+            <p className="mt-1 whitespace-nowrap text-xs text-[#7b8794] dark:text-muted-foreground">创建于 {formatChapterCreatedAt(chapter.createdAt)}</p>
+          ) : null}
         </div>
         <div className="flex items-center gap-2 text-[#94a3b8]">
-          <span className="text-xs">{chapter.words} 字</span>
-          {!hideActions ? (
+          <span className="whitespace-nowrap text-xs">{chapter.words} 字</span>
+          {!hideActions && active ? (
             <Bookmark
               className={cn(
                 "size-4",
@@ -65,16 +82,16 @@ export function EditorChapterCard({
         </div>
       </div>
 
-      {!hideActions ? (
+      {!hideActions && active ? (
         <div className="mt-3 flex items-center gap-2">
           {CHAPTER_CARD_ACTIONS.map((action) => (
             <button
               type="button"
               key={action.id}
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) => { event.stopPropagation(); onAction?.(action.id); }}
               className={cn(
-                "inline-flex h-8 min-w-0 items-center justify-center rounded-md px-3 text-xs font-medium transition-all duration-200 active:scale-[0.97]",
-                action.id === "more" ? "w-9 px-0" : "flex-1",
+                "inline-flex h-6 min-w-0 items-center justify-center rounded-md px-2 text-[11px] font-medium transition-all duration-200 active:scale-[0.97]",
+                action.id === "more" ? "w-7 px-0" : "flex-1",
                 action.className,
               )}
             >

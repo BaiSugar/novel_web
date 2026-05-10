@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -12,12 +12,9 @@ import { EditorCanvasEmptyState } from "@/components/workEditor/editorCanvasEmpt
 import { EditorSelectionMenu } from "@/components/workEditor/editorSelectionMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { EDITOR_LAYOUT, type EditorLayoutSettings } from "@/lib/config/constants";
+import { cn, countTextWords } from "@/lib/utils";
 import type { EditorChapter } from "@/types/workEditor";
-
-function countContentWords(content: string[]) {
-  return content.join("").replace(/\s/g, "").length;
-}
 
 function createEditorDocument(content: string[]) {
   return {
@@ -43,12 +40,23 @@ function createEditorDocument(content: string[]) {
   };
 }
 
-function editorContentEqual(a: unknown, b: unknown) {
-  try {
-    return JSON.stringify(a) === JSON.stringify(b);
-  } catch {
-    return false;
-  }
+function extractParagraphsFromDoc(doc: unknown): string[] {
+  if (!doc || typeof doc !== "object") return [];
+  const d = doc as { content?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }> };
+  if (!Array.isArray(d.content)) return [];
+  return d.content
+    .filter((node) => node.type === "paragraph")
+    .map((node) => {
+      if (!Array.isArray(node.content)) return "";
+      return node.content
+        .filter((child) => child.type === "text")
+        .map((child) => child.text ?? "")
+        .join("");
+    });
+}
+
+function editorContentEqual(a: string[], b: string[]) {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 interface EditorCanvasProps {
@@ -60,8 +68,19 @@ interface EditorCanvasProps {
   emptyStateTitle?: string;
   emptyStateDescription?: string;
   emptyStateActionLabel?: string;
-  syncContent?: object | null;
-  onContentChange?: (content: object) => void;
+  syncContent?: string[] | null;
+  onContentChange?: (content: string[]) => void;
+  onCanvasClick?: () => void;
+}
+
+function getEditorLayoutStyles(settings: EditorLayoutSettings): CSSProperties {
+  return {
+    "--editor-title-font-size": `${settings.titleFontSizePx}px`,
+    "--editor-title-line-height": `${settings.titleLineHeightPx}px`,
+    "--editor-content-font-size": `${settings.contentFontSizePx}px`,
+    "--editor-content-line-height": String(settings.contentLineHeight),
+    "--editor-paragraph-spacing": `${settings.paragraphSpacingPx}px`,
+  } as CSSProperties;
 }
 
 function ChapterTitleBar({
@@ -81,13 +100,13 @@ function ChapterTitleBar({
         <Sparkles className="size-4" />
       </Button>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 self-stretch flex items-center">
         <Input
           value={titleValue}
           onChange={(event) => onTitleChange(event.target.value)}
           aria-label="章节标题"
           maxLength={35}
-          className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-[1.75rem] font-semibold text-[#1f2937] shadow-none focus-visible:ring-0 dark:text-foreground"
+          className="h-full rounded-none border-0 bg-transparent px-0 py-0 text-[length:var(--editor-title-font-size)] leading-[var(--editor-title-line-height)] font-semibold text-[#1f2937] shadow-none focus-visible:ring-0 md:text-[length:var(--editor-title-font-size)] dark:text-foreground"
         />
       </div>
 
@@ -109,17 +128,26 @@ export function EditorCanvas({
   emptyStateActionLabel,
   syncContent,
   onContentChange,
+  onCanvasClick,
 }: EditorCanvasProps) {
   const editorDocument = useMemo(() => createEditorDocument(chapter?.content ?? []), [chapter?.content]);
-  const [contentCount, setContentCount] = useState(chapter ? countContentWords(chapter.content) : 0);
+  const [contentCount, setContentCount] = useState(chapter ? countTextWords(chapter.content) : 0);
   const [selectionCount, setSelectionCount] = useState(0);
   const isSplitLayout = layout === "split";
   const internalChangeRef = useRef(false);
+  const editorLayoutStyles = useMemo(() => getEditorLayoutStyles(EDITOR_LAYOUT), []);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        doc: {
+          HTMLAttributes: {
+            style:
+              "font-size: var(--editor-content-font-size); line-height: var(--editor-content-line-height);",
+          },
+        },
+      }),
       Placeholder.configure({
         placeholder: "开始输入正文内容",
       }),
@@ -128,20 +156,22 @@ export function EditorCanvas({
     editorProps: {
       attributes: {
         class:
-          "chapter-rich-editor min-h-full px-2 py-2 text-[2rem] leading-[2.15] text-[#374151] focus:outline-none dark:text-foreground/95 md:px-4 md:py-4",
+          "chapter-rich-editor px-1 py-2 text-[#374151] focus:outline-none dark:text-foreground/95 md:px-2 md:py-4",
+        style:
+          "font-size: var(--editor-content-font-size); line-height: var(--editor-content-line-height);",
       },
     },
     onCreate: ({ editor: currentEditor }) => {
-      const count = currentEditor.getText().replace(/\s/g, "").length;
+      const count = countTextWords(currentEditor.getText());
       setContentCount(count);
       onContentCountChange(count);
     },
     onUpdate: ({ editor: currentEditor }) => {
-      const count = currentEditor.getText().replace(/\s/g, "").length;
+      const count = countTextWords(currentEditor.getText());
       setContentCount(count);
       onContentCountChange(count);
       internalChangeRef.current = true;
-      onContentChange?.(currentEditor.getJSON());
+      onContentChange?.(extractParagraphsFromDoc(currentEditor.getJSON()));
     },
     onSelectionUpdate: ({ editor: currentEditor }) => {
       setSelectionCount(
@@ -163,9 +193,9 @@ export function EditorCanvas({
       internalChangeRef.current = false;
       return;
     }
-    const currentContent = editor.getJSON();
+    const currentContent = extractParagraphsFromDoc(editor.getJSON());
     if (!editorContentEqual(currentContent, syncContent)) {
-      editor.commands.setContent(syncContent);
+      editor.commands.setContent(createEditorDocument(syncContent));
     }
   }, [syncContent, editor]);
 
@@ -193,8 +223,9 @@ export function EditorCanvas({
 
   return (
     <section
+      style={editorLayoutStyles}
       className={cn(
-        "flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-[#e7edf5] bg-white/98 dark:border-white/10 dark:bg-card/95",
+        "relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-[#e7edf5] bg-white/98 dark:border-white/10 dark:bg-card/95",
         isSplitLayout
           ? "rounded-none shadow-none"
           : "rounded-[24px] shadow-[0_10px_24px_rgba(188,201,220,0.14)] dark:shadow-none",
@@ -207,7 +238,7 @@ export function EditorCanvas({
       {chapter ? (
         <div
           className={cn(
-            "flex items-center gap-2 border-b border-[#edf2f7] bg-white px-4 py-2 dark:border-white/10 dark:bg-card",
+            "flex items-center gap-2 border-b border-[#edf2f7] bg-white px-4 py-0 dark:border-white/10 dark:bg-card",
             isSplitLayout ? "md:px-4" : "md:px-6",
           )}
         >
@@ -225,10 +256,14 @@ export function EditorCanvas({
       ) : null}
 
       <div
-        className={cn(
-          "relative min-h-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_center,rgba(241,245,249,0.8)_0%,rgba(244,247,252,0.62)_26%,rgba(248,250,252,0.2)_56%,rgba(255,255,255,0)_72%)] py-1",
-          isSplitLayout ? "px-4 md:px-4" : "px-4 md:px-6",
-        )}
+        className="editor-canvas-scroll relative min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(circle_at_center,rgba(241,245,249,0.8)_0%,rgba(244,247,252,0.62)_26%,rgba(248,250,252,0.2)_56%,rgba(255,255,255,0)_72%)] px-0"
+        onClick={() => {
+          if (chapter && editor) {
+            editor.commands.focus();
+          } else {
+            onCanvasClick?.();
+          }
+        }}
       >
         {chapter ? (
           <>
@@ -237,7 +272,7 @@ export function EditorCanvas({
             <EditorContent
               key={chapter.id}
               editor={editor}
-              className={cn("min-h-full pt-0", !editor && "opacity-0")}
+              className={cn("pt-0", !editor && "opacity-0")}
             />
           </>
         ) : (
@@ -247,13 +282,13 @@ export function EditorCanvas({
             actionLabel={emptyStateActionLabel}
           />
         )}
-
-        {chapter ? (
-          <div className="absolute bottom-1 right-3 z-50 text-sm text-[rgb(51,54,57)] dark:text-[rgba(255,255,255,0.82)]">
-            {contentCount}
-          </div>
-        ) : null}
       </div>
+
+      {chapter ? (
+        <div className="pointer-events-none absolute bottom-2 right-3 z-50 text-sm text-[rgb(51,54,57)] dark:text-[rgba(255,255,255,0.82)]">
+          {contentCount}
+        </div>
+      ) : null}
     </section>
   );
 }
