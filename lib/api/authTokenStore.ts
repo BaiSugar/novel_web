@@ -1,6 +1,9 @@
 import { AUTH_STORAGE_KEYS } from "@/lib/config/constants";
 import type { AuthTokens } from "@/types/api";
 
+/** accessToken 仅存内存，不持久化；页面刷新后丢失，走 401 自动刷新 */
+let accessToken: string | null = null;
+
 export interface StoredAuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -20,14 +23,7 @@ function canUseStorage() {
 }
 
 export function getAccessToken() {
-  if (!canUseStorage()) {
-    return null;
-  }
-
-  return (
-    window.localStorage.getItem(AUTH_STORAGE_KEYS.accessToken) ??
-    window.sessionStorage.getItem(AUTH_STORAGE_KEYS.accessToken)
-  );
+  return accessToken;
 }
 
 export function getRefreshToken() {
@@ -39,23 +35,22 @@ export function getRefreshToken() {
 }
 
 export function storeAuthTokens(tokens: AuthTokens, rememberMe?: boolean) {
+  void rememberMe;
+  accessToken = tokens.accessToken;
+
   if (!canUseStorage()) {
     return;
   }
 
   const expiresAt = Date.now() + tokens.expiresIn * 1000;
 
-  if (rememberMe) {
-    window.localStorage.setItem(AUTH_STORAGE_KEYS.accessToken, tokens.accessToken);
-  } else {
-    window.sessionStorage.setItem(AUTH_STORAGE_KEYS.accessToken, tokens.accessToken);
-  }
-
   window.localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, tokens.refreshToken);
   window.localStorage.setItem(AUTH_STORAGE_KEYS.expiresAt, String(expiresAt));
 }
 
 export function clearAuthTokens() {
+  accessToken = null;
+
   if (!canUseStorage()) {
     return;
   }

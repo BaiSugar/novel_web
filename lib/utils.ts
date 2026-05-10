@@ -14,5 +14,9 @@ export function serializeEditorContent(content: string | string[]) {
   return Array.isArray(content) ? content.join("\n") : content;
 }
 
+export function parseEditorContent(content: string) {
+  return content ? content.split(/\r?\n/) : [];
+}
+
 export { appMessage, clearAppMessages, hideAppMessage, showAppMessage, subscribeAppMessage } from "./utils/message";
 export type { AppMessageOptions, AppMessageState, AppMessageType } from "./utils/message";

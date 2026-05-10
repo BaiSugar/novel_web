@@ -126,8 +126,8 @@ export function WorksPanel() {
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col py-4 md:py-6">
-        <div className="mx-auto flex min-h-0 w-full max-w-[1200px] flex-1 flex-col px-2 md:px-4">
+      <div className="flex min-h-0 flex-1 flex-col px-2 py-4 md:px-3 md:py-6 xl:px-4">
+        <div className="flex min-h-0 w-full flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] border border-[#e7edf5] bg-white/90 shadow-[0_12px_30px_rgba(181,198,220,0.22)] dark:border-white/10 dark:bg-card/90 dark:shadow-none">
             <WorksPanelTabs
               tabs={TABS}

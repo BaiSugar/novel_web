@@ -115,7 +115,12 @@ export async function login(accountOrRequest: string | LoginRequest, password?: 
     clearCredentials();
   }
 
-  return persistSession(response.data, rememberMe);
+  persistSession(response.data, rememberMe);
+
+  // 存储 token 后验证 token 有效性（与后端 /v1/auth/me 确认）
+  await fetchCurrentUser();
+
+  return response.data;
 }
 
 export async function refreshAuthSession(refreshToken = getRefreshToken()) {

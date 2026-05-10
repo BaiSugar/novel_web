@@ -136,16 +136,20 @@ export interface PaginatedItemsResponse<T> {
   pageSize: number;
 }
 
-/** 章节项（新 RESTful API） */
-export interface Chapter {
+/** 章节列表项（不含正文，正文通过章节详情接口按需加载） */
+export interface ChapterListItem {
   id: number;
   bookId: number;
   title: string;
-  content: string;
   order: number;
   wordCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** 章节详情项（新 RESTful API） */
+export interface Chapter extends ChapterListItem {
+  content: string;
 }
 
 /** 创建/更新作品请求 */

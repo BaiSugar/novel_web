@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { EditorCanvas } from "@/components/workEditor/editorCanvas";
-import type { EditorChapter } from "@/types/workEditor";
+import type { EditorChapter, EditorSaveStatus } from "@/types/workEditor";
 
 export const SECONDARY_PANEL_EMPTY_STATE = {
   title: "待创建下一章节",
@@ -25,6 +25,7 @@ interface EditorSecondaryPanelProps {
   onTitleChange: (chapterId: number, value: string) => void;
   onContentCountChange: (chapterId: number, count: number) => void;
   syncContent?: string[] | null;
+  saveStatus?: EditorSaveStatus;
   onContentChange?: (content: string[]) => void;
 }
 
@@ -37,6 +38,7 @@ export function EditorSecondaryPanel({
   onTitleChange,
   onContentCountChange,
   syncContent,
+  saveStatus,
   onContentChange,
 }: EditorSecondaryPanelProps) {
   return (
@@ -88,6 +90,7 @@ export function EditorSecondaryPanel({
         onContentCountChange(secondaryChapter.id, count);
       }}
       syncContent={syncContent}
+      saveStatus={saveStatus}
       onContentChange={(content) => {
         onContentChange?.(content);
       }}

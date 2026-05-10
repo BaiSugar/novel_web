@@ -8,6 +8,8 @@ import type {
   NovelGenerationRequest,
   NovelGenerationResult,
   Chapter,
+  ChapterListItem,
+  UpdateChapterRequest,
 } from "@/types/api";
 import type { LikeCaseResponse, CaseDetail } from "@/types/case";
 import type {
@@ -125,7 +127,7 @@ export function deleteNovelBook(id: number) {
 }
 
 export function fetchNovelChapters(bookId: number) {
-  return requestApi<Chapter[]>(novel.chapters(bookId));
+  return requestApi<ChapterListItem[]>(novel.chapters(bookId));
 }
 
 export function fetchNovelChapter(chapterId: number) {
@@ -139,18 +141,20 @@ export function createNovelChapter(payload: { bookId: number; title: string; con
   });
 }
 
-export function updateNovelChapterContent(payload: { chapterId: number; content: string }) {
-  return requestApi<Chapter>(novel.updateChapter(payload.chapterId), {
+export function updateNovelChapter(payload: { chapterId: number } & UpdateChapterRequest) {
+  const { chapterId, ...body } = payload;
+  return requestApi<Chapter>(novel.updateChapter(chapterId), {
     method: "PUT",
-    body: { content: payload.content },
+    body,
   });
 }
 
+export function updateNovelChapterContent(payload: { chapterId: number; content: string }) {
+  return updateNovelChapter(payload);
+}
+
 export function updateNovelChapterTitle(payload: { chapterId: number; title: string }) {
-  return requestApi<Chapter>(novel.updateChapter(payload.chapterId), {
-    method: "PUT",
-    body: { title: payload.title },
-  });
+  return updateNovelChapter(payload);
 }
 
 export function fetchNovelGlossary(bookId: ApiPrimitiveId) {

@@ -12,9 +12,9 @@ import { EditorCanvasEmptyState } from "@/components/workEditor/editorCanvasEmpt
 import { EditorSelectionMenu } from "@/components/workEditor/editorSelectionMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EDITOR_LAYOUT, type EditorLayoutSettings } from "@/lib/config/constants";
+import { EDITOR_LAYOUT, EDITOR_SAVE_STATUS_TEXT, type EditorLayoutSettings } from "@/lib/config/constants";
 import { cn, countTextWords } from "@/lib/utils";
-import type { EditorChapter } from "@/types/workEditor";
+import type { EditorChapter, EditorSaveStatus } from "@/types/workEditor";
 
 function createEditorDocument(content: string[]) {
   return {
@@ -69,6 +69,7 @@ interface EditorCanvasProps {
   emptyStateDescription?: string;
   emptyStateActionLabel?: string;
   syncContent?: string[] | null;
+  saveStatus?: EditorSaveStatus;
   onContentChange?: (content: string[]) => void;
   onCanvasClick?: () => void;
 }
@@ -127,6 +128,7 @@ export function EditorCanvas({
   emptyStateDescription,
   emptyStateActionLabel,
   syncContent,
+  saveStatus = "idle",
   onContentChange,
   onCanvasClick,
 }: EditorCanvasProps) {
@@ -135,6 +137,7 @@ export function EditorCanvas({
   const [selectionCount, setSelectionCount] = useState(0);
   const isSplitLayout = layout === "split";
   const internalChangeRef = useRef(false);
+  const programmaticUpdateRef = useRef(false);
   const editorLayoutStyles = useMemo(() => getEditorLayoutStyles(EDITOR_LAYOUT), []);
 
   const editor = useEditor({
@@ -170,6 +173,10 @@ export function EditorCanvas({
       const count = countTextWords(currentEditor.getText());
       setContentCount(count);
       onContentCountChange(count);
+      if (programmaticUpdateRef.current) {
+        programmaticUpdateRef.current = false;
+        return;
+      }
       internalChangeRef.current = true;
       onContentChange?.(extractParagraphsFromDoc(currentEditor.getJSON()));
     },
@@ -184,6 +191,7 @@ export function EditorCanvas({
 
   useEffect(() => {
     if (!editor) return;
+    programmaticUpdateRef.current = true;
     editor.commands.setContent(editorDocument);
   }, [chapter?.id, editor, editorDocument]);
 
@@ -195,6 +203,7 @@ export function EditorCanvas({
     }
     const currentContent = extractParagraphsFromDoc(editor.getJSON());
     if (!editorContentEqual(currentContent, syncContent)) {
+      programmaticUpdateRef.current = true;
       editor.commands.setContent(createEditorDocument(syncContent));
     }
   }, [syncContent, editor]);
@@ -285,8 +294,18 @@ export function EditorCanvas({
       </div>
 
       {chapter ? (
-        <div className="pointer-events-none absolute bottom-2 right-3 z-50 text-sm text-[rgb(51,54,57)] dark:text-[rgba(255,255,255,0.82)]">
-          {contentCount}
+        <div className="pointer-events-none absolute bottom-2 right-3 z-50 flex items-center gap-2 text-sm text-[rgb(51,54,57)] dark:text-[rgba(255,255,255,0.82)]">
+          {saveStatus !== "idle" ? (
+            <span
+              className={cn(
+                "text-xs text-[#64748b] dark:text-muted-foreground",
+                saveStatus === "failed" && "text-[#dc2626] dark:text-[#f87171]",
+              )}
+            >
+              {EDITOR_SAVE_STATUS_TEXT[saveStatus]}
+            </span>
+          ) : null}
+          <span>{contentCount}</span>
         </div>
       ) : null}
     </section>

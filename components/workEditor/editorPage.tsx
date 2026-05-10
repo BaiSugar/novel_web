@@ -1,13 +1,13 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchNovelBookInfo, fetchNovelChapters, createNovelChapter, fetchChapterOutline, updateNovelChapterContent } from "@/lib/api/novel";
+import { fetchNovelBookInfo, fetchNovelChapters, createNovelChapter, fetchChapterOutline, fetchNovelChapter, updateNovelChapter } from "@/lib/api/novel";
 import { AI_GENERATE_PANEL_CONFIG } from "@/lib/mock/workEditor";
 import { EDITOR_AUTOSAVE, EDITOR_UI_TEXT } from "@/lib/config/constants";
-import { countTextWords, serializeEditorContent } from "@/lib/utils";
-import type { Book, Chapter } from "@/types/api";
+import { countTextWords, parseEditorContent, serializeEditorContent } from "@/lib/utils";
+import type { Book, Chapter, ChapterListItem, UpdateChapterRequest } from "@/types/api";
 import type { EditorChapter, EditorInfoItem, EditorInsightSection, EditorQuickAction, EditorSaveStatus, EditorToolbarAction, WorkEditorDocument } from "@/types/workEditor";
 import { EditorCanvas } from "@/components/workEditor/editorCanvas";
 import { EditorLeftPanel } from "@/components/workEditor/editorLeftPanel";
@@ -64,15 +64,25 @@ function formatSaveTime(iso: string): string {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 }
 
-function mapChapter(apiChapter: Chapter): EditorChapter {
+function mapChapterListItem(apiChapter: ChapterListItem): EditorChapter {
   return {
     id: apiChapter.id,
     title: apiChapter.title,
     words: apiChapter.wordCount,
     order: apiChapter.order,
     createdAt: apiChapter.createdAt,
-    content: apiChapter.content ? [apiChapter.content] : [],
+    content: [],
     isBookmarked: false,
+  };
+}
+
+function mapChapterDetail(apiChapter: Chapter): Pick<EditorChapter, "content" | "words" | "title" | "createdAt" | "order"> {
+  return {
+    title: apiChapter.title,
+    words: apiChapter.wordCount,
+    order: apiChapter.order,
+    createdAt: apiChapter.createdAt,
+    content: parseEditorContent(apiChapter.content),
   };
 }
 
@@ -97,7 +107,7 @@ function buildDefaultInsights(): EditorInsightSection[] {
   ];
 }
 
-function buildEditorDocument(book: Book, chapters: Chapter[]): WorkEditorDocument {
+function buildEditorDocument(book: Book, chapters: ChapterListItem[]): WorkEditorDocument {
   return {
     workId: book.id,
     title: book.name,
@@ -111,7 +121,7 @@ function buildEditorDocument(book: Book, chapters: Chapter[]): WorkEditorDocumen
     chapters: chapters
       .slice()
       .sort((a, b) => b.order - a.order)
-      .map(mapChapter),
+      .map(mapChapterListItem),
     insights: buildDefaultInsights(),
     meta: buildMeta(book, chapters.length),
   };
@@ -158,6 +168,85 @@ export function EditorPage({ workId }: EditorPageProps) {
     });
 
   const [chapterContentCache, setChapterContentCache] = useState<Map<number, string[]>>(new Map());
+  const [chapterSaveStatus, setChapterSaveStatus] = useState<Map<number, EditorSaveStatus>>(new Map());
+  const saveTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const latestSavePatchRef = useRef<Map<number, UpdateChapterRequest>>(new Map());
+  const loadingChapterDetailRef = useRef<Set<number>>(new Set());
+
+  const setChapterSaveState = useCallback((chapterId: number, status: EditorSaveStatus) => {
+    startTransition(() => {
+      setChapterSaveStatus((prev) => {
+        const next = new Map(prev);
+        next.set(chapterId, status);
+        return next;
+      });
+    });
+  }, []);
+
+  const updateChapter = useCallback((
+    chapterId: number,
+    updater: (chapter: EditorChapter) => EditorChapter,
+  ) => {
+    setChapters((currentChapters) =>
+      currentChapters.map((chapter) =>
+        chapter.id === chapterId ? updater(chapter) : chapter,
+      ),
+    );
+  }, []);
+
+  const attemptChapterSave = useCallback((chapterId: number) => {
+    const patchToSave = latestSavePatchRef.current.get(chapterId);
+    if (!patchToSave || (patchToSave.title === undefined && patchToSave.content === undefined)) return;
+
+    const requestPatch = { ...patchToSave };
+    setChapterSaveState(chapterId, "saving");
+
+    void updateNovelChapter({ chapterId, ...requestPatch })
+      .then(() => {
+        const latestPatch = latestSavePatchRef.current.get(chapterId);
+        if (
+          latestPatch &&
+          latestPatch.title === requestPatch.title &&
+          latestPatch.content === requestPatch.content
+        ) {
+          latestSavePatchRef.current.delete(chapterId);
+          setChapterSaveState(chapterId, "saved");
+        }
+      })
+      .catch(() => {
+        const latestPatch = latestSavePatchRef.current.get(chapterId);
+        if (
+          latestPatch &&
+          latestPatch.title === requestPatch.title &&
+          latestPatch.content === requestPatch.content
+        ) {
+          setChapterSaveState(chapterId, "failed");
+        }
+      });
+  }, [setChapterSaveState]);
+
+  const scheduleChapterSave = useCallback((chapterId: number, patch: UpdateChapterRequest) => {
+    if (chapterId <= 0 || (patch.title === undefined && patch.content === undefined)) return;
+
+    const nextPatch = {
+      ...(latestSavePatchRef.current.get(chapterId) ?? {}),
+      ...patch,
+    };
+    latestSavePatchRef.current.set(chapterId, nextPatch);
+    setChapterSaveState(chapterId, "saving");
+
+    const existingTimer = saveTimersRef.current.get(chapterId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+    }
+
+    const timer = setTimeout(() => {
+      saveTimersRef.current.delete(chapterId);
+      attemptChapterSave(chapterId);
+    }, EDITOR_AUTOSAVE.delayMs);
+
+    saveTimersRef.current.set(chapterId, timer);
+  }, [attemptChapterSave, setChapterSaveState]);
 
   const setChapterContent = useCallback((chapterId: number, content: string[]) => {
     setChapterContentCache((prev) => {
@@ -165,16 +254,33 @@ export function EditorPage({ workId }: EditorPageProps) {
       next.set(chapterId, content);
       return next;
     });
-  }, []);
+    scheduleChapterSave(chapterId, { content: serializeEditorContent(content) });
+  }, [scheduleChapterSave]);
+
+  const setChapterTitle = useCallback((chapterId: number, title: string) => {
+    updateChapter(chapterId, (chapter) => ({
+      ...chapter,
+      title,
+    }));
+    scheduleChapterSave(chapterId, { title });
+  }, [scheduleChapterSave, updateChapter]);
 
   const handleCreateChapter = useCallback(async () => {
     const title = `第${chapters.length + 1}章`;
     try {
       const resp = await createNovelChapter({ bookId: workId, title });
-      const newChapter = mapChapter(resp.data);
+      const newChapter = {
+        ...mapChapterListItem(resp.data),
+        ...mapChapterDetail(resp.data),
+      };
       setChapters((prev) =>
         [...prev, newChapter].sort((a, b) => b.order - a.order),
       );
+      setChapterContentCache((prev) => {
+        const next = new Map(prev);
+        next.set(newChapter.id, newChapter.content);
+        return next;
+      });
       setActiveChapterId(newChapter.id);
     } catch {
       // TODO: 接入 toast 提示
@@ -190,7 +296,7 @@ export function EditorPage({ workId }: EditorPageProps) {
       const aiChapter: EditorChapter = {
         id: -chapterId,
         title: `AI大纲 - ${sourceChapter?.title ?? `第${chapterId}章`}`,
-        words: outlineContent.join("").replace(/\s/g, "").length,
+        words: countTextWords(outlineContent),
         order: 0,
         createdAt: new Date().toISOString(),
         content: outlineContent,
@@ -216,9 +322,13 @@ export function EditorPage({ workId }: EditorPageProps) {
         if (cancelled) return;
 
         const doc = buildEditorDocument(bookResp.data, chaptersResp.data);
+        const defaultChapterId = doc.chapters[0]?.id ?? null;
         setDocument(doc);
         setChapters(doc.chapters);
-        setActiveChapterId(doc.chapters[0]?.id ?? null);
+        // TODO: 排序功能上线后，这里需要按用户排序规则调整打开时默认选中的章节。
+        setActiveChapterId(defaultChapterId);
+        setChapterContentCache(new Map());
+        setChapterSaveStatus(new Map());
       } catch {
         if (!cancelled) {
           setDocument(null);
@@ -236,6 +346,69 @@ export function EditorPage({ workId }: EditorPageProps) {
       cancelled = true;
     };
   }, [workId]);
+
+  useEffect(() => {
+    const chapterIds = [activeChapterId, secondarySelection.chapterId].filter(
+      (chapterId): chapterId is number => Boolean(chapterId && chapterId > 0),
+    );
+    const chapterId = chapterIds.find((id) => {
+      if (chapterContentCache.has(id)) return false;
+      if (latestSavePatchRef.current.has(id)) return false;
+      return !loadingChapterDetailRef.current.has(id);
+    });
+    if (!chapterId) return;
+
+    let cancelled = false;
+    loadingChapterDetailRef.current.add(chapterId);
+
+    fetchNovelChapter(chapterId)
+      .then((resp) => {
+        if (cancelled || latestSavePatchRef.current.has(chapterId)) return;
+        const detail = mapChapterDetail(resp.data);
+        setChapters((prev) =>
+          prev.map((chapter) =>
+            chapter.id === chapterId ? { ...chapter, ...detail } : chapter,
+          ),
+        );
+        setChapterContentCache((prev) => {
+          const next = new Map(prev);
+          next.set(chapterId, detail.content);
+          return next;
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        loadingChapterDetailRef.current.delete(chapterId);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeChapterId, secondarySelection.chapterId, chapterContentCache]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      for (const chapterId of latestSavePatchRef.current.keys()) {
+        if (!saveTimersRef.current.has(chapterId)) {
+          attemptChapterSave(chapterId);
+        }
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [attemptChapterSave]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of saveTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      saveTimersRef.current.clear();
+    };
+  }, []);
 
   // 章节数变更时同步更新 document.meta
   useEffect(() => {
@@ -276,17 +449,6 @@ export function EditorPage({ workId }: EditorPageProps) {
   const activeChapter = getActiveChapter(chapters, activeChapterId);
   const secondaryChapterId = secondarySelection.chapterId ?? activeChapterId;
   const secondaryChapter = getActiveChapter(chapters, secondaryChapterId);
-
-  const updateChapter = (
-    chapterId: number,
-    updater: (chapter: EditorChapter) => EditorChapter,
-  ) => {
-    setChapters((currentChapters) =>
-      currentChapters.map((chapter) =>
-        chapter.id === chapterId ? updater(chapter) : chapter,
-      ),
-    );
-  };
 
   const handlePointerDown = (
     side: "left" | "right" | "split",
@@ -398,16 +560,18 @@ export function EditorPage({ workId }: EditorPageProps) {
                       ? chapterContentCache.get(activeChapter.id) ?? null
                       : null
                   }
+                  saveStatus={
+                    activeChapter
+                      ? chapterSaveStatus.get(activeChapter.id) ?? "idle"
+                      : "idle"
+                  }
                   onContentChange={(content) => {
                     if (!activeChapter) return;
                     setChapterContent(activeChapter.id, content);
                   }}
                   onTitleChange={(value) => {
                     if (!activeChapter) return;
-                    updateChapter(activeChapter.id, (chapter) => ({
-                      ...chapter,
-                      title: value,
-                    }));
+                    setChapterTitle(activeChapter.id, value);
                   }}
                   onContentCountChange={(count) => {
                     if (!activeChapter) return;
@@ -436,6 +600,11 @@ export function EditorPage({ workId }: EditorPageProps) {
                       ? chapterContentCache.get(secondaryChapter.id) ?? null
                       : null
                   }
+                  saveStatus={
+                    secondaryChapter
+                      ? chapterSaveStatus.get(secondaryChapter.id) ?? "idle"
+                      : "idle"
+                  }
                   onContentChange={(content) => {
                     if (!secondaryChapter) return;
                     setChapterContent(secondaryChapter.id, content);
@@ -447,10 +616,7 @@ export function EditorPage({ workId }: EditorPageProps) {
                     });
                   }}
                   onTitleChange={(chapterId, value) => {
-                    updateChapter(chapterId, (chapter) => ({
-                      ...chapter,
-                      title: value,
-                    }));
+                    setChapterTitle(chapterId, value);
                   }}
                   onContentCountChange={(chapterId, count) => {
                     updateChapter(chapterId, (chapter) => ({
@@ -464,12 +630,23 @@ export function EditorPage({ workId }: EditorPageProps) {
           ) : (
             <EditorCanvas
               chapter={activeChapter}
+              syncContent={
+                activeChapter
+                  ? chapterContentCache.get(activeChapter.id) ?? null
+                  : null
+              }
+              saveStatus={
+                activeChapter
+                  ? chapterSaveStatus.get(activeChapter.id) ?? "idle"
+                  : "idle"
+              }
+              onContentChange={(content) => {
+                if (!activeChapter) return;
+                setChapterContent(activeChapter.id, content);
+              }}
               onTitleChange={(value) => {
                 if (!activeChapter) return;
-                updateChapter(activeChapter.id, (chapter) => ({
-                  ...chapter,
-                  title: value,
-                }));
+                setChapterTitle(activeChapter.id, value);
               }}
               onContentCountChange={(count) => {
                 if (!activeChapter) return;

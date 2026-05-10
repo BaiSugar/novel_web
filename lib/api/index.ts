@@ -2,6 +2,8 @@ export * from "./novel";
 export { ApiClientError, requestApi } from "./client";
 export * from "./workflow";
 export * from "./case";
+export * from "./prompt";
+export * from "./creativeTools";
 export {
   fetchCurrentUser,
   isLoggedIn,

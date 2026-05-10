@@ -106,6 +106,19 @@ export const API_ENDPOINTS = {
     aiWordsConfig: "/v1/ai-words/config",
     aiInspectRules: "/v1/ai/inspect/rules",
   },
+  // 提示词模板
+  prompt: {
+    list: "/v1/prompts",
+    detail: (id: number) => `/v1/prompts/${id}`,
+    create: "/v1/prompts",
+    update: (id: number) => `/v1/prompts/${id}`,
+    delete: (id: number) => `/v1/prompts/${id}`,
+    approve: (id: number) => `/v1/prompts/${id}/approve`,
+    versions: (id: number) => `/v1/prompts/${id}/versions`,
+    versionDetail: (id: number, versionId: number) => `/v1/prompts/${id}/versions/${versionId}`,
+    restoreVersion: (id: number, versionId: number) => `/v1/prompts/${id}/versions/${versionId}/restore`,
+    categories: "/v1/prompts/categories",
+  },
   // 工作流
   sharedWorkflows: "/workflows/shared",
   workflowDetail: (id: number) => `/workflows/shared/${id}`,
@@ -123,6 +136,10 @@ export const API_ENDPOINTS = {
   caseDetail: (id: number) => `/cases/${id}`,
   caseLike: (id: number) => `/cases/${id}/like`,
   workflowCategories: "/workflows/categories",
+  // 创意工具
+  creativeTools: {
+    list: "/v1/creativetools",
+  },
 } as const;
 
 export const AUTH_UI_TEXT = {

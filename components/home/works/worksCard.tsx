@@ -68,7 +68,7 @@ export function WorksCard({ work, onOpen }: WorksCardProps) {
             </p>
           </div>
           <span className="mt-1 block text-xs text-[#6b7280] dark:text-muted-foreground">
-            创建于:{formatDate(work.updatedAt)}
+            创建于:<br />{formatDate(work.updatedAt)}
           </span>
         </div>
       </div>

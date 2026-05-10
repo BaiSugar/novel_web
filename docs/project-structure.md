@@ -21,7 +21,13 @@ D:\nodejs\kose
 │   │   ├── caseDetailModal.tsx      # 案例详情弹窗
 │   │   └── caseShowcase.tsx         # 用户案例展示区
 │   ├── home/
+│   │   ├── creativeToolboxPanel.tsx    # 创意工具箱面板
+│   │   ├── creative/
+│   │   │   └── creativeToolCard.tsx     # 创意工具卡片组件
 │   │   ├── homePage.tsx             # 首页组合组件
+│   │   ├── prompts/
+│   │   │   ├── promptLibraryPanel.tsx   # 提示词广场面板
+│   │   │   └── promptTemplateCard.tsx   # 提示词模板卡片
 │   │   ├── sidebar.tsx              # 左侧导航菜单
 │   │   ├── workbenchLayout.tsx      # 工作台布局容器
 │   │   ├── worksPanel.tsx           # 作品面板组合容器
@@ -84,8 +90,10 @@ D:\nodejs\kose
 │   │   ├── authTokenStore.ts        # 浏览器端 accessToken / refreshToken 存取
 │   │   ├── case.ts                  # 案例相关 API 方法
 │   │   ├── client.ts                # API 请求客户端、Bearer Token 注入与错误处理
+│   │   ├── creativeTools.ts         # 创意工具列表与分类 API 方法
 │   │   ├── index.ts                 # API 模块出口
 │   │   ├── novel.ts                 # 网文生成与小说业务 API 方法
+│   │   ├── prompt.ts                # 提示词模板 API 方法
 │   │   ├── workflow.ts              # 工作流相关 API 方法
 │   │   └── workflows.ts             # 本地工作流 mock 数据兼容出口
 │   ├── config/
@@ -107,6 +115,7 @@ D:\nodejs\kose
 │   ├── api.ts                       # 通用后端接口契约类型（含 Book、Chapter、PaginatedItemsResponse）
 │   ├── case.ts                      # 案例业务类型
 │   ├── novel.ts                     # 小说、章节、词条、AI 生成类型
+│   ├── prompt.ts                    # 提示词模板类型（含 PresetOption、版本快照）
 │   ├── shortcut.ts                  # 快捷指令、授权与收藏管理类型
 │   ├── site.ts                      # 展示数据类型
 │   ├── user.ts                      # 用户额度、套餐与商品类型
@@ -133,6 +142,10 @@ app/page.tsx
 └── components/home/homePage.tsx
     ├── components/case/caseShowcase.tsx
     ├── components/welcomeModal.tsx
+    ├── components/home/creativeToolboxPanel.tsx
+    │   └── components/home/creative/creativeToolCard.tsx
+    ├── components/home/prompts/promptLibraryPanel.tsx
+    │   └── components/home/prompts/promptTemplateCard.tsx
     ├── components/home/sidebar.tsx
     ├── components/home/workbenchLayout.tsx
     ├── components/home/worksPanel.tsx
@@ -179,6 +192,8 @@ lib/api/
 ├── auth.ts                         # 鉴权 API、登录注册、刷新令牌与登出
 ├── authTokenStore.ts               # 浏览器端 token 存取
 ├── novel.ts                        # 生成器与小说业务 API
+├── prompt.ts                       # 提示词模板 API
+├── creativeTools.ts                # 创意工具 API
 ├── workflow.ts                     # 工作流相关 API
 ├── case.ts                         # 案例相关 API
 └── client.ts                       # 通用请求客户端、Bearer Token 注入与 401 刷新重试
