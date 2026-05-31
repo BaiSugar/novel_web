@@ -1,6 +1,16 @@
 /** 提示词隐私设置 */
 export type PromptPrivacy = "PRIVATE" | "SHARED" | "AUTHORIZED";
 
+export interface PromptAuthor {
+  id?: number;
+  uid?: number;
+  username?: string | null;
+  userName?: string | null;
+  nickname?: string | null;
+  name?: string | null;
+  authorName?: string | null;
+}
+
 /** 预制选项控件类型 */
 export type PresetOptionType = "text" | "textarea" | "select";
 
@@ -21,6 +31,21 @@ export interface PromptCategory {
   name: string;
 }
 
+export interface PromptFavoriteItem {
+  id: number;
+  name: string;
+  userId?: number;
+  categoryId: number | null;
+  categoryName: string | null;
+  author?: PromptAuthor | string | null;
+  user?: PromptAuthor | null;
+  username?: string | null;
+  userName?: string | null;
+  nickname?: string | null;
+  authorName?: string | null;
+  favoritedAt: string;
+}
+
 /** 提示词列表项 */
 export interface PromptTemplateListItem {
   id: number;
@@ -33,6 +58,12 @@ export interface PromptTemplateListItem {
   versionCount: number;
   categoryId: number | null;
   category: string | null;
+  author?: PromptAuthor | string | null;
+  user?: PromptAuthor | null;
+  username?: string | null;
+  userName?: string | null;
+  nickname?: string | null;
+  authorName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +82,12 @@ export interface PromptTemplate {
   versionCount: number;
   categoryId: number | null;
   category: string | null;
+  author?: PromptAuthor | string | null;
+  user?: PromptAuthor | null;
+  username?: string | null;
+  userName?: string | null;
+  nickname?: string | null;
+  authorName?: string | null;
   createdAt: string;
   updatedAt: string;
 }

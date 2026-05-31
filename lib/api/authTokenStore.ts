@@ -120,3 +120,21 @@ export function clearCredentials() {
 
   window.localStorage.removeItem(AUTH_STORAGE_KEYS.rememberedCredentials);
 }
+
+const AUTH_COOKIE_NAME = "kose_authed";
+
+export function setAuthCookie() {
+  if (!canUseStorage()) {
+    return;
+  }
+
+  document.cookie = `${AUTH_COOKIE_NAME}=1; path=/; max-age=2592000; SameSite=Lax`;
+}
+
+export function clearAuthCookie() {
+  if (!canUseStorage()) {
+    return;
+  }
+
+  document.cookie = `${AUTH_COOKIE_NAME}=; path=/; max-age=0`;
+}

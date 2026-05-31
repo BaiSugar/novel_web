@@ -47,6 +47,18 @@ export interface CreateNovelEntityResponse {
   id: ApiPrimitiveId;
 }
 
+export interface CreateNovelKnowledgeRequest {
+  book_id: ApiPrimitiveId;
+  dir_id?: ApiPrimitiveId | null;
+  name: string;
+  explain: string;
+  show?: boolean | number;
+}
+
+export interface UpdateNovelKnowledgeRequest extends Partial<CreateNovelKnowledgeRequest> {
+  id: ApiPrimitiveId;
+}
+
 export interface ContinueChapterRequest {
   book_id: ApiPrimitiveId;
   chapter_id: ApiPrimitiveId;
@@ -62,6 +74,24 @@ export interface ContinueChapterRequest {
   continue_plot?: string;
   temperature?: number;
   related_words?: number;
+}
+
+export interface BatchChapterSummaryRunResponse {
+  id?: ApiPrimitiveId;
+  status?: string;
+  content?: string;
+  summary?: string;
+  summaries?: Record<string, string>;
+  result?: {
+    content?: string;
+    summary?: string;
+    summaries?: Record<string, string>;
+  };
+}
+
+export interface ChapterSummaryGenerationResponse {
+  content?: string[];
+  summary?: string;
 }
 
 export interface BatchChapterSummaryRequest {

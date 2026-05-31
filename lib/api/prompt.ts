@@ -4,6 +4,7 @@ import type {
   ApprovePromptRequest,
   CreatePromptRequest,
   PromptCategory,
+  PromptFavoriteItem,
   PromptTemplate,
   PromptTemplateListItem,
   PromptTemplateVersion,
@@ -49,6 +50,16 @@ export interface FetchPromptsParams {
   approved?: boolean;
   keyword?: string;
   categoryId?: number;
+  userId?: number;
+}
+
+export interface FetchPromptFavoritesParams {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface FetchAllPromptFavoritesParams {
+  pageSize: number;
 }
 
 /** 获取提示词列表 */
@@ -61,6 +72,11 @@ export function fetchPrompts(params?: FetchPromptsParams) {
 /** 获取提示词详情 */
 export function fetchPromptDetail(id: number) {
   return requestApi<PromptTemplate>(endpoints.detail(id));
+}
+
+/** 编辑前获取提示词详情（仅作者可访问，含正文） */
+export function fetchPromptForEdit(id: number) {
+  return requestApi<PromptTemplate>(endpoints.edit(id));
 }
 
 /** 创建提示词 */
@@ -114,4 +130,54 @@ export function restorePromptVersion(id: number, versionId: number) {
 /** 获取提示词分类列表 */
 export function fetchPromptCategories() {
   return requestApi<PromptCategory[]>(endpoints.categories);
+}
+
+/** 获取我的提示词收藏列表 */
+export function fetchPromptFavorites(params?: FetchPromptFavoritesParams) {
+  return requestApi<PaginatedItemsResponse<PromptFavoriteItem>>(
+    withQuery(endpoints.favorites, params as QueryParams),
+  );
+}
+
+/** 获取完整的我的提示词收藏列表，用于本地按业务分类筛选 */
+export async function fetchAllPromptFavorites({ pageSize }: FetchAllPromptFavoritesParams) {
+  const firstPage = await fetchPromptFavorites({ page: 1, pageSize });
+  const total = firstPage.data.total ?? firstPage.data.items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  if (totalPages === 1) {
+    return firstPage;
+  }
+
+  const restPages = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) => fetchPromptFavorites({ page: index + 2, pageSize })),
+  );
+
+  return {
+    ...firstPage,
+    data: {
+      ...firstPage.data,
+      items: [
+        ...firstPage.data.items,
+        ...restPages.flatMap((response) => response.data.items),
+      ],
+      total,
+      page: 1,
+      pageSize,
+    },
+  };
+}
+
+/** 收藏提示词 */
+export function favoritePrompt(promptTemplateId: number) {
+  return requestApi<PromptFavoriteItem>(endpoints.favorite(promptTemplateId), {
+    method: "PUT",
+  });
+}
+
+/** 取消收藏提示词 */
+export function unfavoritePrompt(promptTemplateId: number) {
+  return requestApi<null>(endpoints.favorite(promptTemplateId), {
+    method: "DELETE",
+  });
 }

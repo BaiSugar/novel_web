@@ -3,7 +3,7 @@ import { appConfig } from "@/lib/config/env";
 import type { AuthSession, AuthUser, LoginRequest, LogoutRequest, RegisterRequest } from "@/types/api";
 
 import { requestApi } from "./client";
-import { clearAuthTokens, clearCredentials, getRefreshToken, saveCredentials, storeAuthTokens } from "./authTokenStore";
+import { clearAuthTokens, clearAuthCookie, clearCredentials, getRefreshToken, saveCredentials, setAuthCookie, storeAuthTokens } from "./authTokenStore";
 
 const AUTH_KEY = "kose_mock_auth";
 
@@ -67,7 +67,15 @@ export function isLoggedIn(): boolean {
 export async function register(request: RegisterRequest) {
   if (appConfig.useMock) {
     localStorage.setItem(AUTH_KEY, "1");
-    return persistSession(MOCK_SESSION);
+    setAuthCookie();
+    return persistSession({
+      ...MOCK_SESSION,
+      user: {
+        ...MOCK_SESSION.user,
+        username: request.username,
+        email: request.email,
+      },
+    });
   }
 
   const response = await requestApi<AuthSession>(API_ENDPOINTS.auth.register, {
@@ -76,6 +84,7 @@ export async function register(request: RegisterRequest) {
     auth: false,
   });
 
+  setAuthCookie();
   return persistSession(response.data);
 }
 
@@ -100,6 +109,7 @@ export async function login(accountOrRequest: string | LoginRequest, password?: 
       clearCredentials();
     }
 
+    setAuthCookie();
     return persistSession(MOCK_SESSION, rememberMe);
   }
 
@@ -115,6 +125,7 @@ export async function login(accountOrRequest: string | LoginRequest, password?: 
     clearCredentials();
   }
 
+  setAuthCookie();
   persistSession(response.data, rememberMe);
 
   // 存储 token 后验证 token 有效性（与后端 /v1/auth/me 确认）
@@ -146,6 +157,7 @@ export async function logout(refreshToken = getRefreshToken()): Promise<void> {
   if (appConfig.useMock) {
     localStorage.removeItem(AUTH_KEY);
     clearAuthTokens();
+    clearAuthCookie();
     return;
   }
 
@@ -159,6 +171,7 @@ export async function logout(refreshToken = getRefreshToken()): Promise<void> {
     }
   } finally {
     clearAuthTokens();
+    clearAuthCookie();
   }
 }
 

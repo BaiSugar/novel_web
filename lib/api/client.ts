@@ -1,5 +1,10 @@
 import { appConfig } from "@/lib/config/env";
-import { API_CONTENT_TYPE, API_ENDPOINTS, API_ERROR_MESSAGES } from "@/lib/config/constants";
+import {
+  API_CONTENT_TYPE,
+  API_ENDPOINTS,
+  API_ERROR_MESSAGES,
+  API_STREAM_CONTENT_TYPE,
+} from "@/lib/config/constants";
 import type { ApiEnvelope, ApiErrorBody, AuthSession } from "@/types/api";
 
 import { clearAuthTokens, getAccessToken, getRefreshToken, storeAuthTokens } from "./authTokenStore";
@@ -16,10 +21,16 @@ export class ApiClientError extends Error {
   }
 }
 
-interface RequestOptions extends Omit<RequestInit, "body"> {
+export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   timeoutMs?: number;
   auth?: boolean;
+}
+
+export interface ApiStreamResult {
+  response: Response;
+  stream: ReadableStream<Uint8Array>;
+  abort: () => void;
 }
 
 function resolveApiUrl(path: string) {
@@ -85,6 +96,57 @@ async function sendRequest<T>(path: string, options: RequestOptions = {}) {
   }
 }
 
+async function sendStreamRequest(path: string, options: RequestOptions = {}): Promise<ApiStreamResult> {
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? appConfig.aiGenerationTimeoutMs;
+  const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const { auth = true, body, headers, timeoutMs: _timeoutMs, signal, ...requestOptions } = options;
+  void _timeoutMs;
+  const accessToken = auth ? getAccessToken() : null;
+  const abortFromCaller = () => controller.abort(signal?.reason);
+
+  if (signal?.aborted) {
+    abortFromCaller();
+  } else {
+    signal?.addEventListener("abort", abortFromCaller, { once: true });
+  }
+
+  try {
+    const response = await fetch(resolveApiUrl(path), {
+      ...requestOptions,
+      headers: {
+        Accept: API_STREAM_CONTENT_TYPE,
+        "Content-Type": API_CONTENT_TYPE,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const payload = await parseJsonSafely(response);
+      const errorBody = payload as ApiErrorBody | undefined;
+      throw new ApiClientError(errorBody?.message ?? response.statusText, response.status, errorBody);
+    }
+
+    if (!response.body) {
+      throw new ApiClientError(API_ERROR_MESSAGES.emptyStream, response.status);
+    }
+
+    return {
+      response,
+      stream: response.body,
+      abort: () => controller.abort(),
+    };
+  } catch (error) {
+    signal?.removeEventListener("abort", abortFromCaller);
+    throw error;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
+}
+
 // ---- Token 刷新互斥锁 ----
 // 同一时刻只允许一个刷新请求，并发 401 排队等待同一个结果
 
@@ -108,7 +170,7 @@ async function performTokenRefresh(): Promise<string> {
   return envelope.data.tokens.accessToken;
 }
 
-const NO_REFRESH_PATHS = new Set([
+const NO_REFRESH_PATHS: ReadonlySet<string> = new Set([
   API_ENDPOINTS.auth.login,
   API_ENDPOINTS.auth.register,
   API_ENDPOINTS.auth.refresh,
@@ -121,10 +183,45 @@ function redirectToLogin() {
   }
 }
 
+function isDomAbortError(error: unknown) {
+  return typeof DOMException !== "undefined" && error instanceof DOMException && error.name === "AbortError";
+}
+
+function isBackendUnavailableError(error: unknown) {
+  return (
+    error instanceof TypeError ||
+    isDomAbortError(error) ||
+    (error instanceof ApiClientError && error.status === 0)
+  );
+}
+
+function isCallerCanceledRequest(options: RequestOptions, error: unknown) {
+  return Boolean(options.signal?.aborted && isDomAbortError(error));
+}
+
+function shouldRedirectToLogin(path: string, options: RequestOptions, error: unknown) {
+  return (
+    options.auth !== false &&
+    !NO_REFRESH_PATHS.has(path) &&
+    !isCallerCanceledRequest(options, error) &&
+    isBackendUnavailableError(error)
+  );
+}
+
+function clearSessionAndRedirectToLogin() {
+  clearAuthTokens();
+  redirectToLogin();
+}
+
 export async function requestApi<T>(path: string, options: RequestOptions = {}) {
   try {
     return await sendRequest<T>(path, options);
   } catch (error) {
+    if (shouldRedirectToLogin(path, options, error)) {
+      clearSessionAndRedirectToLogin();
+      throw error;
+    }
+
     const isUnauthorized =
       error instanceof ApiClientError &&
       error.status === 401 &&
@@ -154,6 +251,47 @@ export async function requestApi<T>(path: string, options: RequestOptions = {}) 
       return await sendRequest<T>(path, options);
     } catch {
       // 刷新失败 → 清 token → 跳登录
+      clearAuthTokens();
+      redirectToLogin();
+      throw error;
+    }
+  }
+}
+
+export async function requestApiStream(path: string, options: RequestOptions = {}) {
+  try {
+    return await sendStreamRequest(path, options);
+  } catch (error) {
+    if (shouldRedirectToLogin(path, options, error)) {
+      clearSessionAndRedirectToLogin();
+      throw error;
+    }
+
+    const isUnauthorized =
+      error instanceof ApiClientError &&
+      error.status === 401 &&
+      options.auth !== false;
+
+    if (!isUnauthorized) {
+      throw error;
+    }
+
+    if (NO_REFRESH_PATHS.has(path)) {
+      clearAuthTokens();
+      redirectToLogin();
+      throw error;
+    }
+
+    if (!refreshPromise) {
+      refreshPromise = performTokenRefresh().finally(() => {
+        refreshPromise = null;
+      });
+    }
+
+    try {
+      await refreshPromise;
+      return await sendStreamRequest(path, options);
+    } catch {
       clearAuthTokens();
       redirectToLogin();
       throw error;

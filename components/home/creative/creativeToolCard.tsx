@@ -35,13 +35,17 @@ const creativeToolIconMap: Record<CreativeToolItem["icon"], LucideIcon> = {
 
 interface CreativeToolCardProps {
   tool: CreativeToolItem;
+  onClick?: () => void;
 }
 
-export function CreativeToolCard({ tool }: CreativeToolCardProps) {
+export function CreativeToolCard({ tool, onClick }: CreativeToolCardProps) {
   const Icon = creativeToolIconMap[tool.icon.toLowerCase() as keyof typeof creativeToolIconMap];
 
   return (
-    <button className="group relative min-h-[104px] overflow-hidden rounded-3xl border border-white/70 bg-white/85 px-6 py-5 text-left shadow-[0_14px_35px_rgba(166,185,210,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-[0_22px_48px_rgba(16,185,129,0.24)] active:scale-[0.97] dark:border-white/10 dark:bg-card/80 dark:hover:bg-card">
+    <button
+      className="group relative min-h-[104px] overflow-hidden rounded-3xl border border-white/70 bg-white/85 px-6 py-5 text-left shadow-[0_14px_35px_rgba(166,185,210,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white hover:shadow-[0_22px_48px_rgba(16,185,129,0.24)] active:scale-[0.97] dark:border-white/10 dark:bg-card/80 dark:hover:bg-card"
+      onClick={onClick}
+    >
       {tool.isNew && (
         <span className="absolute left-0 top-0 z-20 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-500 dark:bg-rose-500/10">
           NEW

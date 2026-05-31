@@ -2,15 +2,11 @@
 
 import { Bookmark } from "lucide-react";
 
+import { EDITOR_CHAPTER_CARD_ACTIONS } from "@/lib/config/constants";
 import { cn } from "@/lib/utils";
 import type { EditorChapter } from "@/types/workEditor";
 
-const CHAPTER_CARD_ACTIONS = [
-  { id: "summary", label: "概要", className: "bg-[#dce9ff] text-[#4f7fe8] hover:bg-[#cddfff]" },
-  { id: "edit", label: "编辑", className: "bg-[#dcfce7] text-[#16a34a] hover:bg-[#c3f5d5]" },
-  { id: "delete", label: "删除", className: "bg-[#fee2e2] text-[#dc2626] hover:bg-[#fdd5d5]" },
-  { id: "more", label: "...", className: "bg-[#eef2f7] text-[#94a3b8] hover:bg-[#e2e8f0]" },
-] as const;
+const CHAPTER_CARD_ACTIONS = EDITOR_CHAPTER_CARD_ACTIONS;
 
 function formatChapterCreatedAt(value: string): string {
   const date = new Date(value);

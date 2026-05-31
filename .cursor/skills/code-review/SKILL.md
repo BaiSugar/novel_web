@@ -1,12 +1,12 @@
 ---
 name: code-review
-description: Review code changes and new features against project rules in AGENTS.md. Checks for hardcoded values, meaningless content, minimal implementations, minimal-compatibility shortcuts, project-structure.md sync, and component splitting violations. Use when code changes are made, new features are added, or the user asks for a code review.
+description: Review code changes and new features against project rules in AGENTS.mdc. Checks for hardcoded values, meaningless content, minimal implementations, minimal-compatibility shortcuts, project-structure.md sync, and component splitting violations. Use when code changes are made, new features are added, or the user asks for a code review.
 disable-model-invocation: true
 ---
 
 # 代码审查
 
-对每次代码变更和新增功能，对照 `AGENTS.md` 中的规则进行检查。
+对每次代码变更和新增功能，对照 `AGENTS.mdc` 中的规则进行检查。
 
 ## 检查流程
 

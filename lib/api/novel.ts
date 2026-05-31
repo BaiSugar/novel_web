@@ -3,6 +3,7 @@ import type {
   ApiPrimitiveId,
   Book,
   CreateBookRequest,
+  CreateChapterRequest,
   PaginatedItemsResponse,
   PaginatedResponse,
   NovelGenerationRequest,
@@ -16,13 +17,17 @@ import type {
   AskMessage,
   AskMessageRequest,
   BatchChapterSummaryRequest,
+  BatchChapterSummaryRunResponse,
   BatchChapterTitleRequest,
+  ChapterSummaryGenerationResponse,
   ContinueChapterRequest,
   CreateNovelEntityResponse,
+  CreateNovelKnowledgeRequest,
   NovelKnowledgeItem,
   NovelSimpleDir,
   PosterGenerationRequest,
   PosterStatusParams,
+  UpdateNovelKnowledgeRequest,
 } from "@/types/novel";
 import type { AccessApplicationItem, CollectedByUserItem, CollectedUser, ShortcutItem } from "@/types/shortcut";
 import type { ProductGroup, UserQuotaInfo } from "@/types/user";
@@ -96,6 +101,7 @@ export function fetchNovelBookInfo(id: number) {
 }
 
 export function fetchNovelBookDirs(_id: number) {
+  void _id;
   return Promise.resolve([]);
 }
 
@@ -134,10 +140,11 @@ export function fetchNovelChapter(chapterId: number) {
   return requestApi<Chapter>(novel.chapterDetail(chapterId));
 }
 
-export function createNovelChapter(payload: { bookId: number; title: string; content?: string }) {
-  return requestApi<Chapter>(novel.createChapter(payload.bookId), {
+export function createNovelChapter(payload: { bookId: number } & CreateChapterRequest) {
+  const { bookId, ...body } = payload;
+  return requestApi<Chapter>(novel.createChapter(bookId), {
     method: "POST",
-    body: { title: payload.title, content: payload.content },
+    body,
   });
 }
 
@@ -157,6 +164,12 @@ export function updateNovelChapterTitle(payload: { chapterId: number; title: str
   return updateNovelChapter(payload);
 }
 
+export function deleteNovelChapter(chapterId: number) {
+  return requestApi<null>(novel.deleteChapter(chapterId), {
+    method: "DELETE",
+  });
+}
+
 export function fetchNovelGlossary(bookId: ApiPrimitiveId) {
   return requestApi<NovelKnowledgeItem[]>(withQuery(novel.glossary, { id: bookId }));
 }
@@ -165,14 +178,14 @@ export function fetchNovelGlossaryDirs(bookId: ApiPrimitiveId) {
   return requestApi<NovelSimpleDir[]>(withQuery(novel.glossaryDirs, { id: bookId }));
 }
 
-export function createNovelGlossary(payload: UnknownRecord) {
+export function createNovelGlossary(payload: CreateNovelKnowledgeRequest) {
   return requestApi<CreateNovelEntityResponse>(novel.createGlossary, {
     method: "POST",
     body: payload,
   });
 }
 
-export function updateNovelGlossary(payload: UnknownRecord) {
+export function updateNovelGlossary(payload: UpdateNovelKnowledgeRequest) {
   return requestApi<unknown>(novel.updateGlossary, {
     method: "POST",
     body: payload,
@@ -216,7 +229,7 @@ export function createBatchChapterSummary(payload: BatchChapterSummaryRequest) {
 }
 
 export function fetchBatchChapterSummaryRun(id: ApiPrimitiveId) {
-  return requestApi<unknown>(novel.batchChapterSummaryRun(id));
+  return requestApi<BatchChapterSummaryRunResponse>(novel.batchChapterSummaryRun(id));
 }
 
 export function stopBatchChapterSummary(id: ApiPrimitiveId) {
@@ -386,7 +399,7 @@ export function likePublicCase(id: ApiPrimitiveId) {
 }
 
 export function fetchChapterOutline(chapterId: number) {
-  return requestApi<{ content: string[] }>(novel.chapterOutline(chapterId), {
+  return requestApi<ChapterSummaryGenerationResponse>(novel.chapterOutline(chapterId), {
     method: "POST",
   });
 }

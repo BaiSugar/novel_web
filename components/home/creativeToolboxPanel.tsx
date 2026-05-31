@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { CreativeToolCard } from "@/components/home/creative/creativeToolCard";
+import { CreativeToolPromptDialog } from "@/components/home/creative/creativeToolPromptDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchCreativeTools } from "@/lib/api/creativeTools";
@@ -32,9 +33,11 @@ export function CreativeToolboxPanel({
   smartLabel,
   description,
 }: CreativeToolboxPanelProps) {
+  const [apiTools, setApiTools] = useState<CreativeToolApiItem[]>([]);
   const [tools, setTools] = useState<CreativeToolItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedTool, setSelectedTool] = useState<{ name: string; categoryId: number | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +48,7 @@ export function CreativeToolboxPanel({
       try {
         const response = await fetchCreativeTools();
         if (!cancelled) {
+          setApiTools(response.data);
           setTools(response.data.map(toToolItem));
         }
       } catch (err) {
@@ -102,12 +106,28 @@ export function CreativeToolboxPanel({
               "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
             )}
           >
-            {tools.map((tool) => (
-              <CreativeToolCard key={tool.title} tool={tool} />
-            ))}
+            {tools.map((tool, index) => {
+              const apiItem = apiTools[index];
+              return (
+                <CreativeToolCard
+                  key={tool.title}
+                  tool={tool}
+                  onClick={() => setSelectedTool({ name: apiItem?.name ?? tool.title, categoryId: apiItem?.categoryId ?? null })}
+                />
+              );
+            })}
           </div>
         )}
       </div>
+
+      {selectedTool && (
+        <CreativeToolPromptDialog
+          toolName={selectedTool.name}
+          categoryId={selectedTool.categoryId}
+          open={selectedTool !== null}
+          onOpenChange={(open) => { if (!open) setSelectedTool(null); }}
+        />
+      )}
     </section>
   );
 }

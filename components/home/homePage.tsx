@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, History, Mail, ShoppingCart } from "lucide-react";
+import { Bell, Cpu, History, Mail, NotebookText, ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -10,36 +10,46 @@ import { Sidebar } from "@/components/home/sidebar";
 import { WorksPanel } from "@/components/home/worksPanel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { EditorMemoPanel } from "@/components/workEditor/editorMemoPanel";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { WelcomeModal } from "@/components/welcomeModal";
-import { logout } from "@/lib/api/auth";
-import { AUTH_UI_TEXT } from "@/lib/config/constants";
+import { fetchCurrentUser, logout } from "@/lib/api/auth";
+import {
+  AUTH_UI_TEXT,
+  EDITOR_MEMO_PANEL_CONFIG,
+  HOME_DIALOG_VISIBILITY,
+  HOME_HEADER_ACTIONS,
+} from "@/lib/config/constants";
 import { homePageContent } from "@/lib/siteData";
 import { appMessage, cn } from "@/lib/utils";
+import type { AuthRole } from "@/types/api";
 
 const WORKBENCH_NAV_ITEMS = [
   { label: "作品", icon: "file-text", href: "#works" },
   { label: "创意", icon: "lightbulb", href: "#ideas" },
   { label: "提示词", icon: "message-square", href: "#prompts" },
-  { label: "工作流", icon: "workflow", href: "/workflows" },
-  { label: "剧本", icon: "clapperboard", href: "#scripts" },
-  { label: "榜单", icon: "trending-up", href: "#ranking" },
+ // { label: "工作流", icon: "workflow", href: "/workflows" },
+  //{ label: "剧本", icon: "clapperboard", href: "#scripts" },
+  //{ label: "榜单", icon: "trending-up", href: "#ranking" },
 ] as const;
 
 export function HomePage() {
   const router = useRouter();
   const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [memoPanelOpen, setMemoPanelOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [activeNav, setActiveNav] = useState("#works");
+  const [userRole, setUserRole] = useState<AuthRole | null>(null);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -47,6 +57,14 @@ export function HomePage() {
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
+
+  useEffect(() => {
+    fetchCurrentUser()
+      .then((user) => setUserRole(user.role))
+      .catch(() => setUserRole(null));
+  }, []);
+
+  const isAdmin = userRole === "ADMIN";
 
   const handleLogout = async () => {
     const loadingId = appMessage.loading();
@@ -102,6 +120,20 @@ export function HomePage() {
                 >
                   退出登录
                 </Button>
+                {isAdmin && (
+                  <>
+                    <Separator className="my-1" />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start text-xs"
+                      onClick={() => router.push("/admin/ai-models")}
+                    >
+                      <Cpu className="mr-2 size-3.5" />
+                      AI模型
+                    </Button>
+                  </>
+                )}
               </div>
             </PopoverContent>
           </Popover>
@@ -122,6 +154,21 @@ export function HomePage() {
         </div>
 
         <div className="flex items-center gap-0.5 md:gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-9 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                aria-label={HOME_HEADER_ACTIONS.globalMemoAria}
+                onClick={() => setMemoPanelOpen(true)}
+              >
+                <NotebookText className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{HOME_HEADER_ACTIONS.globalMemo}</TooltipContent>
+          </Tooltip>
+
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" className="size-9">
@@ -202,13 +249,22 @@ export function HomePage() {
         )}
       </div>
 
-      <WelcomeModal
-        open={welcomeOpen}
-        onOpenChange={setWelcomeOpen}
-        onStart={() => {
-          setWelcomeOpen(false);
-          localStorage.setItem("welcomeDismissed", "1");
-        }}
+      {HOME_DIALOG_VISIBILITY.showWelcomeModal ? (
+        <WelcomeModal
+          open={welcomeOpen}
+          onOpenChange={setWelcomeOpen}
+          onStart={() => {
+            setWelcomeOpen(false);
+            localStorage.setItem("welcomeDismissed", "1");
+          }}
+        />
+      ) : null}
+
+      <EditorMemoPanel
+        open={memoPanelOpen}
+        mode="globalOnly"
+        config={EDITOR_MEMO_PANEL_CONFIG}
+        onOpenChange={setMemoPanelOpen}
       />
     </div>
   );

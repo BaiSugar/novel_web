@@ -1,10 +1,10 @@
 "use client";
 
 import {
+  AlignJustify,
   Copy,
   Eraser,
   Maximize2,
-  MousePointer2,
   RotateCcw,
   RotateCw,
   Sparkles,
@@ -24,7 +24,7 @@ export const EDITOR_TOOLBAR_ITEMS = [
   { id: "clear", icon: Eraser, label: "清理格式" },
   { id: "delete", icon: Trash2, label: "删除" },
   { id: "spark", icon: Sparkles, label: "AI辅助" },
-  { id: "cursor", icon: MousePointer2, label: "选择模式" },
+  { id: "smartFormat", icon: AlignJustify, label: "智能排版" },
 ] as const;
 
 export type EditorToolbarActionId = (typeof EDITOR_TOOLBAR_ITEMS)[number]["id"];

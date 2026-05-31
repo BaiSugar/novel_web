@@ -20,9 +20,16 @@ const SELECTION_ACTIONS = [
 interface EditorSelectionMenuProps {
   editor: Editor;
   selectionCount: number;
+  onPolishSelection?: (selectedText: string) => void;
 }
 
-export function EditorSelectionMenu({ editor, selectionCount }: EditorSelectionMenuProps) {
+function getSelectedText(editor: Editor) {
+  const { from, to, empty } = editor.state.selection;
+  if (empty) return "";
+  return editor.state.doc.textBetween(from, to, "\n").trim();
+}
+
+export function EditorSelectionMenu({ editor, selectionCount, onPolishSelection }: EditorSelectionMenuProps) {
   return (
     <BubbleMenu
       editor={editor}
@@ -71,6 +78,11 @@ export function EditorSelectionMenu({ editor, selectionCount }: EditorSelectionM
                 "flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2.5 text-xs font-semibold text-white transition-all duration-200 hover:brightness-105 active:scale-[0.97]",
                 item.className,
               )}
+              onClick={() => {
+                if (item.id === "polish") {
+                  onPolishSelection?.(getSelectedText(editor));
+                }
+              }}
             >
               <CircleCheck className="size-3.5" />
               <span>{item.label}</span>

@@ -109,9 +109,9 @@ export function MessageProvider() {
   return (
     <>
       {loadingMessage?.mask ? (
-        <div className="fixed inset-0 z-50 bg-muted-foreground/25 transition-opacity duration-200" />
+        <div className="fixed inset-0 z-[70] bg-muted-foreground/25 transition-opacity duration-200" />
       ) : null}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-[80] flex flex-col items-center gap-2 px-4">
         {loadingMessage ? <MessageToast message={loadingMessage} /> : null}
         {!loadingMessage
           ? normalMessages.map((message) => <MessageToast key={message.id} message={message} />)

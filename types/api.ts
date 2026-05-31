@@ -145,11 +145,12 @@ export interface ChapterListItem {
   wordCount: number;
   createdAt: string;
   updatedAt: string;
+  summary: string | null;
 }
 
 /** 章节详情项（新 RESTful API） */
 export interface Chapter extends ChapterListItem {
-  content: string;
+  content: string | null;
 }
 
 /** 创建/更新作品请求 */
@@ -170,6 +171,7 @@ export interface ArchiveBookRequest {
 export interface CreateChapterRequest {
   title: string;
   content?: string;
+  summary?: string;
 }
 
 export type UpdateChapterRequest = Partial<CreateChapterRequest>;

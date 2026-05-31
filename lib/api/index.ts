@@ -1,9 +1,13 @@
 export * from "./novel";
-export { ApiClientError, requestApi } from "./client";
+export { ApiClientError, requestApi, requestApiStream } from "./client";
+export * from "./ai";
 export * from "./workflow";
 export * from "./case";
 export * from "./prompt";
+export * from "./contextLibrary";
+export * from "./memo";
 export * from "./creativeTools";
+export * from "./userPreferences";
 export {
   fetchCurrentUser,
   isLoggedIn,
@@ -12,7 +16,7 @@ export {
   refreshAuthSession,
   register,
 } from "./auth";
-export { clearAuthTokens, getAccessToken, getRefreshToken, storeAuthTokens } from "./authTokenStore";
+export { clearAuthTokens, getAccessToken, getRefreshToken, setAuthCookie, clearAuthCookie, storeAuthTokens } from "./authTokenStore";
 export {
   type SharedWorkflow,
   type MyWorkflow,

@@ -28,12 +28,14 @@ export interface PromptLibraryCategory {
 }
 
 export interface PromptTemplatePreview {
+  id: number;
+  userId: number;
   title: string;
   summary: string;
   author: string;
   category: string;
   categoryId: number | null;
-  usageCount: string;
+  favoriteCount: string;
   updatedAt: string;
   tags: string[];
   isFeatured?: boolean;
