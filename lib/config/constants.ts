@@ -1384,7 +1384,6 @@ export const EDITOR_AI_QUICK_ACTION_LIMITS = {
   chapterFullTextCountMin: 0,
   chapterFullTextCountMax: 20,
   shortcutKeyMaxLength: 64,
-  inlineCompletionMaxLength: 260,
   typewriterIntervalMs: 18,
   typewriterBatchSize: 2,
   expandInstructionMaxLength: 500,

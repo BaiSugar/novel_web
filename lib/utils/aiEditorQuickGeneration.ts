@@ -61,8 +61,7 @@ function stripAiReasoningContent(markdown: string) {
 function normalizeInlineCompletionContent(content: string) {
   return stripAiReasoningContent(content)
     .replace(/^续写[:：]\s*/g, "")
-    .trim()
-    .slice(0, EDITOR_AI_QUICK_ACTION_LIMITS.inlineCompletionMaxLength);
+    .trim();
 }
 
 function normalizeResultContent(content: string) {
