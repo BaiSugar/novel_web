@@ -101,3 +101,13 @@ docs/                   开发规则、结构说明和项目文档
 - 新增、删除或移动文件后，必须同步更新 `docs/project-structure.md`。
 
 更多约定见 `docs/development-rules.md` 和 `docs/project-structure.md`。
+
+## QQ 群交流
+
+扫描下方二维码加入 QQ 群交流。
+
+![QQ 群二维码](./image/qrcode_1780360977911.jpg)
+
+## 友情链接
+
+ [linux.do 社区](https://linux.do/) 对项目交流与支持。
