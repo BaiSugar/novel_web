@@ -172,6 +172,7 @@ D:\nodejs\kose
 │   └── workflow.ts                  # 工作流业务类型
 ├── .env.example                     # 环境变量示例
 ├── .gitignore
+├── LICENSE                          # AGPLv3 开源协议文件
 ├── components.json                  # shadcn 配置
 ├── eslint.config.mjs                # ESLint 配置
 ├── next-env.d.ts

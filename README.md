@@ -62,6 +62,10 @@ npm run start    # 启动生产服务
 npm run lint     # 代码检查
 ```
 
+## 开源协议
+
+本项目基于 [GNU Affero General Public License v3.0](./LICENSE) 开源。
+
 ## 项目结构
 
 ```text
